@@ -3,17 +3,38 @@ import os from 'node:os';
 import path from 'node:path';
 
 // Omarchy 4.5 gives every physical monitor its own block of ten workspaces
-// (first monitor 1-10, next 11-20, ...) and records that in this state file.
+// (first monitor 1-10, next 11-20, ...), and Omarchy's bar reads each monitor's
+// assignment from a state file.
+//
+// Omarchy 4.5 wrote ~/.local/state/omarchy/monitor-workspaces.
+// Omarchy 4.6 moved the same tab-separated file to
+// ~/.local/state/omarchy/monitors/workspaces (default/hypr/monitor-workspaces.lua).
+// Read the current location first and fall back to the 4.5 location.
 export const BLOCK_SIZE = 10;
 
-export function perMonitorStateFile(env = process.env) {
+function stateDir(env) {
   const state = env.XDG_STATE_HOME || path.join(env.HOME || os.homedir(), '.local', 'state');
-  return path.join(state, 'omarchy', 'monitor-workspaces');
+  return path.join(state, 'omarchy');
 }
 
-export function readWorkspaceBlocks(file = perMonitorStateFile()) {
+export function perMonitorStateFile(env = process.env) {
+  return path.join(stateDir(env), 'monitors', 'workspaces');
+}
+
+export function legacyPerMonitorStateFile(env = process.env) {
+  return path.join(stateDir(env), 'monitor-workspaces');
+}
+
+export function perMonitorStateFiles(env = process.env) {
+  return [perMonitorStateFile(env), legacyPerMonitorStateFile(env)];
+}
+
+export function readWorkspaceBlocks(files = perMonitorStateFiles()) {
   let state;
-  try { state = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  for (const file of Array.isArray(files) ? files : [files]) {
+    try { state = fs.readFileSync(file, 'utf8'); break; } catch {}
+  }
+  if (state === undefined) return null;
   const blocks = new Map();
   for (const line of state.split('\n')) {
     const [block, connector, identity] = line.split('\t');

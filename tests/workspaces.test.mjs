@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleWorkspaces, perMonitorStateFile } from '../backend/workspaces.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { visibleWorkspaces, perMonitorStateFile, legacyPerMonitorStateFile, perMonitorStateFiles, readWorkspaceBlocks } from '../backend/workspaces.mjs';
 
 const ws = (id, monitorID, name = String(id)) => ({ id, name, monitorID, windows: 1 });
 
@@ -26,7 +29,27 @@ test('missing monitor ids fall back to the id block', () => {
   assert.deepEqual(visibleWorkspaces(all, { id: 2 }, true).map(w => w.id), [2]);
 });
 
-test('state file path honours XDG_STATE_HOME', () => {
-  assert.equal(perMonitorStateFile({ XDG_STATE_HOME: '/x' }), '/x/omarchy/monitor-workspaces');
-  assert.equal(perMonitorStateFile({ HOME: '/h' }), '/h/.local/state/omarchy/monitor-workspaces');
+test('state file paths honour XDG_STATE_HOME and cover Omarchy 4.6 and 4.5', () => {
+  assert.equal(perMonitorStateFile({ XDG_STATE_HOME: '/x' }), '/x/omarchy/monitors/workspaces');
+  assert.equal(perMonitorStateFile({ HOME: '/h' }), '/h/.local/state/omarchy/monitors/workspaces');
+  assert.equal(legacyPerMonitorStateFile({ XDG_STATE_HOME: '/x' }), '/x/omarchy/monitor-workspaces');
+  assert.equal(legacyPerMonitorStateFile({ HOME: '/h' }), '/h/.local/state/omarchy/monitor-workspaces');
+  assert.deepEqual(perMonitorStateFiles({ XDG_STATE_HOME: '/x' }), ['/x/omarchy/monitors/workspaces', '/x/omarchy/monitor-workspaces']);
+});
+
+test('reads the Omarchy 4.6 file first and falls back to the Omarchy 4.5 file', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marchybar-workspaces-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const current = path.join(dir, 'omarchy', 'monitors', 'workspaces');
+  const legacy = path.join(dir, 'omarchy', 'monitor-workspaces');
+  fs.mkdirSync(path.dirname(current), { recursive: true });
+  fs.writeFileSync(legacy, '2\teDP-1\tBOE 0x0001\n');
+  assert.equal(readWorkspaceBlocks([current, legacy]).get('eDP-1'), 2);
+  fs.writeFileSync(current, '3\teDP-1\tBOE 0x0001\n1\tDP-1\tDell 0x1234\n');
+  const blocks = readWorkspaceBlocks([current, legacy]);
+  assert.equal(blocks.get('eDP-1'), 3);
+  assert.equal(blocks.get('DP-1'), 1);
+  assert.equal(readWorkspaceBlocks([path.join(dir, 'missing')]), null);
+  // A single explicit path remains supported.
+  assert.equal(readWorkspaceBlocks(current).get('DP-1'), 1);
 });
