@@ -37,16 +37,20 @@ export function scene(preset, pageId, geometry, data = {}, theme = DEFAULT_THEME
   const t = normalizeTheme(theme), l = layout(preset, pageId, geometry), commands = [], targets = [];
   const H = l.height;
   const rect = (x, y, w, h, color, a = 1, radius = t.radius) => commands.push({ cmd: 'fill_rect', x, y, w, h, ...rgb(color), a, tl: radius, tr: radius, br: radius, bl: radius });
+  const stroke = (x, y, w, h, color, a = 1, lineWidth = 1, radius = t.radius) => commands.push({ cmd: 'stroke_rect', x, y, w, h, ...rgb(color), a, lineWidth, tl: radius, tr: radius, br: radius, bl: radius });
   const text = (str, x, y, w, size = 17, color = t.foreground, align = 'center', bold = false) => commands.push({ cmd: 'text', text: safeText(str), x, y, ...rgb(color), a: 1, size, family: t.fontFamily, bold, italic: false, align, containerX: x, containerW: w, lineHeight: size * 1.3 });
   const target = (box, extra) => targets.push({ x: box.x, y: box.y, w: box.w, h: box.h, widgetId: box.id, ...extra });
-  const meter = (box, name, value, suffix = '%') => {
-    text(value === null || value === undefined ? '—' : `${Math.round(value)}${suffix}`, box.x + 4, 5, box.w - 8, 20, t.foreground, 'center', true);
-    text(name, box.x + 4, 32, box.w - 8, 12, t.muted);
-    if (Number.isFinite(value)) rect(box.x + 10, H - 5, (box.w - 20) * clamp(value, 0, 100) / 100, 2, t.accent, 1, 0);
+  const meter = (box, name, value, barColor = t.accent) => {
+    text(value === null || value === undefined ? '—' : `${Math.round(value)}%`, box.x + 4, 5, box.w - 8, 20, t.foreground, 'center', true);
+    text(name, box.x + 4, 31, box.w - 8, 11, t.muted);
+    const trackX = box.x + 12, trackW = box.w - 24, trackY = H - 9;
+    rect(trackX, trackY, trackW, 4, t.foreground, 0.12, 2);
+    if (Number.isFinite(value) && value > 0) rect(trackX, trackY, Math.max(2, trackW * clamp(value, 0, 100) / 100), 4, barColor, 1, 2);
   };
   commands.push({ cmd: 'clear', ...rgb(t.background) });
   if (l.escapeWidth) {
-    rect(0, 3, l.escapeWidth, H - 6, t.selected);
+    rect(0, 3, l.escapeWidth, H - 6, t.selected, 0.8);
+    stroke(0, 3, l.escapeWidth, H - 6, t.foreground, 0.12, 1);
     text('esc', 0, 16, l.escapeWidth, 19);
     target({ id: '__escape', x: 0, y: 0, w: l.escapeWidth, h: H }, { kind: 'button', action: { type: 'key', key: 'Escape', modifiers: [] }, safeAtLock: true });
   }
@@ -54,6 +58,7 @@ export function scene(preset, pageId, geometry, data = {}, theme = DEFAULT_THEME
     if (b.type === 'spacer') continue;
     const down = interaction.widgetId === b.id;
     rect(b.x, 3, b.w, H - 6, down ? t.accent : t.selected, down ? 0.32 : 0.58);
+    stroke(b.x, 3, b.w, H - 6, down ? t.accent : t.foreground, down ? 0.8 : 0.12, 1);
     commands.push({ cmd: 'clip_push', x: b.x + 3, y: 0, w: b.w - 6, h: H, tl: 0, tr: 0, br: 0, bl: 0 });
     switch (b.type) {
       case 'button':
@@ -66,18 +71,30 @@ export function scene(preset, pageId, geometry, data = {}, theme = DEFAULT_THEME
         const percent = Number.isFinite(value) ? clamp(value, 0, 100) : null;
         const label = b.label || b.channel;
         text(label, b.x + 13, 4, b.w - 58, 12, t.muted, 'left');
-        text(percent === null ? '—' : `${Math.round(percent)}%`, b.x + b.w - 60, 4, 45, 12, t.foreground, 'right');
-        const trackX = b.x + 15, trackW = b.w - 30;
-        rect(trackX, 33, trackW, 12, t.muted, 0.25, 3);
-        if (percent !== null) { rect(trackX, 33, trackW * percent / 100, 12, t.accent, 1, 3); rect(trackX + trackW * percent / 100 - 3, 29, 6, 20, t.foreground, 1, 2); }
+        text(percent === null ? '—' : `${Math.round(percent)}%`, b.x + b.w - 60, 4, 45, 12, percent === null ? t.muted : t.foreground, 'right', true);
+        const trackX = b.x + 15, trackW = b.w - 30, trackY = 34, trackH = 10;
+        rect(trackX, trackY, trackW, trackH, t.foreground, 0.12, trackH / 2);
+        if (percent !== null) {
+          const fillW = trackW * percent / 100;
+          if (fillW > 0) rect(trackX, trackY, fillW, trackH, t.accent, 1, trackH / 2);
+          rect(trackX + fillW - 7, trackY - 5, 14, trackH + 10, t.foreground, 0.16, 7);
+          rect(trackX + fillW - 4, trackY - 6, 8, trackH + 12, t.foreground, 1, 4);
+        }
         target(b, { kind: 'slider', channel: b.channel, trackX, trackW, enabled: percent !== null });
         break;
       }
-      case 'clock': text(data.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), b.x + 3, 5, b.w - 6, 21); text(data.date || new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric' }), b.x + 3, 33, b.w - 6, 12, t.muted); break;
-      case 'battery': meter(b, data.charging ? 'Charging' : 'Battery', data.battery); break;
+      case 'clock':
+        text(data.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), b.x + 3, 5, b.w - 6, 22, t.foreground, 'center', true);
+        text(data.date || new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric' }), b.x + 3, 32, b.w - 6, 12, t.muted);
+        break;
+      case 'battery': meter(b, data.charging ? 'Charging' : 'Battery', data.battery, !data.charging && Number.isFinite(data.battery) && data.battery <= 20 ? t.urgent : t.accent); break;
       case 'cpu': meter(b, 'CPU', data.cpu); break;
       case 'memory': meter(b, 'Memory', data.memory); break;
-      case 'app': text(data.app || 'Omarchy', b.x + 10, 6, b.w - 20, 18); text(data.title || 'Your workspace', b.x + 10, 33, b.w - 20, 12, t.muted); break;
+      case 'app':
+        rect(b.x + 9, 16, 3, H - 32, t.accent, 0.9, 1.5);
+        text(data.app || 'Omarchy', b.x + 19, 5, b.w - 30, 18, t.foreground, 'left', true);
+        text(data.title || 'Your workspace', b.x + 19, 32, b.w - 30, 12, t.muted, 'left');
+        break;
       case 'workspaces': {
         const workspaces = data.workspaces?.length ? data.workspaces : [{ id: 1 }, { id: 2 }, { id: 3 }];
         const ws = workspaces.slice(0, 7);
@@ -86,19 +103,28 @@ export function scene(preset, pageId, geometry, data = {}, theme = DEFAULT_THEME
         const unit = (b.w - 12) / ws.length;
         for (const [i, v] of ws.entries()) {
           const x = b.x + 6 + unit * i;
-          if (v.id === data.workspace) rect(x + 2, 10, unit - 4, H - 20, t.accent, 0.3);
-          text(String(v.name || v.id), x + 2, 18, unit - 4, 18, v.id === data.workspace ? t.accent : t.foreground);
+          if (v.id === data.workspace) {
+            rect(x + 2, 10, unit - 4, H - 20, t.accent, 0.3);
+            stroke(x + 2, 10, unit - 4, H - 20, t.accent, 0.85, 1);
+          }
+          text(String(v.name || v.id), x + 2, 18, unit - 4, 18, v.id === data.workspace ? t.accent : t.foreground, 'center', v.id === data.workspace);
           target({ ...b, x, w: unit }, { kind: 'button', action: { type: 'workspace', workspace: v.id } });
         }
         break;
       }
       case 'media': {
         const m = data.media || {}, controlsW = 132, labelW = b.w - controlsW - 12;
-        text(m.title || 'Nothing playing', b.x + 12, 5, labelW - 10, 16, t.foreground, 'left');
-        text(m.artist || 'Play something to begin', b.x + 12, 32, labelW - 10, 12, t.muted, 'left');
+        text(m.title || 'Nothing playing', b.x + 12, 4, labelW - 10, 16, m.title ? t.foreground : t.muted, 'left', true);
+        text(m.artist || 'Play something to begin', b.x + 12, 28, labelW - 10, 12, t.muted, 'left');
+        if (m.length > 0 && Number.isFinite(m.position)) {
+          const progressX = b.x + 12, progressW = labelW - 10, progressY = H - 9;
+          rect(progressX, progressY, progressW, 3, t.foreground, 0.12, 1.5);
+          rect(progressX, progressY, Math.max(2, progressW * clamp(m.position / m.length, 0, 1)), 3, t.accent, 1, 1.5);
+        }
         for (const [i, [label, command]] of [['‹', 'previous'], [m.status === 'Playing' ? 'Ⅱ' : '▶', 'play-pause'], ['›', 'next']].entries()) {
           const x = b.x + b.w - controlsW + i * 42;
-          text(label, x, 15, 40, 21);
+          rect(x + 5, 15, 32, 30, t.foreground, 0.06, 8);
+          text(label, x, 15, 42, 21, command === 'play-pause' ? t.accent : t.foreground);
           target({ ...b, x, w: 42 }, { kind: 'button', action: { type: 'media', command }, enabled: !!m.player });
         }
         break;
@@ -106,7 +132,8 @@ export function scene(preset, pageId, geometry, data = {}, theme = DEFAULT_THEME
     }
     commands.push({ cmd: 'clip_pop' });
   }
-  rect(l.menuX, 3, l.menuWidth, H - 6, t.selected);
+  rect(l.menuX, 3, l.menuWidth, H - 6, t.selected, 0.8);
+  stroke(l.menuX, 3, l.menuWidth, H - 6, t.accent, 0.35, 1);
   text('≡', l.menuX, 12, l.menuWidth, 26, t.accent);
   target({ id: '__menu', x: l.menuX, y: 0, w: l.menuWidth, h: H }, { kind: 'button', action: { type: 'editor' } });
   return { commands, targets, boxes: l.boxes, page: l.page.id, geometry };
