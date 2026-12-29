@@ -1,6 +1,17 @@
 # Validation and support coverage
 
-Snapshot: 5 September 2026. This is a working first implementation, not a claim that eight physical machines were tested.
+Snapshot: 29 December 2026. This is a working first implementation, not a claim that eight physical machines were tested.
+
+## Omarchy 4.6.0–4.6.3 review — 29 December 2026
+
+No T2 Mac was available for this review. Findings come from reading the Omarchy v4.6.3 source and from running the hardware-free test suites.
+
+- **Workspace state file moved (4.6.0) — fixed.** [Omarchy 4.6's `default/hypr/monitor-workspaces.lua`](https://github.com/basecamp/omarchy/blob/v4.6.3/default/hypr/monitor-workspaces.lua) writes `$XDG_STATE_HOME/omarchy/monitors/workspaces` instead of the Omarchy 4.5 `$XDG_STATE_HOME/omarchy/monitor-workspaces` path. MarchyBar's `backend/workspaces.mjs` now reads the 4.6 location first and falls back to the 4.5 file, so the Touch Bar workspace widget keeps showing the focused monitor's block on both versions. Covered by `tests/workspaces.test.mjs`.
+- **Plugin API and manifest unchanged.** [`shell/Commons/Color.qml`](https://github.com/basecamp/omarchy/blob/v4.6.3/shell/Commons/Color.qml) and [`Style.qml`](https://github.com/basecamp/omarchy/blob/v4.6.3/shell/Commons/Style.qml) still expose the `background`, `foreground`, `accent`, `muted`, `urgent`, font and corner-radius properties MarchyBar uses. `shell/Ui` still provides `Button`, `Dropdown`, `TextField`, `ToggleSwitch`, `BarWidget` and `WidgetButton` with the same properties, and [`PluginShellApi.qml`](https://github.com/basecamp/omarchy/blob/v4.6.3/shell/services/PluginShellApi.qml) still provides `serviceFor`, `summon` and `hide`. `omarchy plugin validate` accepts a clean `git archive` of this repository.
+- **Lock and shell CLI unchanged.** `omarchy-shell lock isLocked` still returns `"true"`/`"false"` in [`shell/plugins/lock/Service.qml`](https://github.com/basecamp/omarchy/blob/v4.6.3/shell/plugins/lock/Service.qml). `omarchy-shell shell summon` still exists in `bin/omarchy-shell`, as do `omarchy plugin add --enable`, `plugin update`, `plugin enable`, `plugin remove --yes`, `plugin validate`, `omarchy restart shell` and `omarchy update`.
+- **Audio, brightness, media, launch and Hyprland calls unchanged.** `omarchy audio output sink` (`bin/omarchy-audio-output-sink`), `omarchy brightness display --no-osd N%` (`bin/omarchy-brightness-display`), `omarchy launch terminal` (`bin/omarchy-launch-terminal`), the `uwsm-app -- xdg-terminal-exec --app-id=org.omarchy.terminal` launch pattern, `omarchy-shell lock isLocked`, and the Lua dispatchers `hl.dsp.focus`, `hl.dsp.window.float`, `hl.dsp.window.resize` and `hl.dsp.window.move` are all still present in v4.6.3.
+- **T2 kernel and Node.** [`install/hardware/apple/fix-t2.sh`](https://github.com/basecamp/omarchy/blob/v4.6.3/install/hardware/apple/fix-t2.sh) still installs `linux-t2` and `linux-t2-headers`. The T2 changes in v4.6.x are fan-curve tuning, early `apple-gmux`/`i915` on MacBookPro16,1, optional `t2bce_vhci` in the initramfs, and Broadcom Wi-Fi unload before hibernation on MacBookPro12,1; none change the `linux-t2` requirement or `appletbdrm`. `nodejs` is now in [`install/omarchy-base.packages`](https://github.com/basecamp/omarchy/blob/v4.6.3/install/omarchy-base.packages), so Node no longer depends on lazy mise shims, and the documented Arch package installation remains an option.
+- **Local automated run:** native addon build; `npm test` 132 passed; `python tests/broker_test.py` 46 passed; `python tests/system_action_test.py` 3 passed; `npm run version:check` passed; `npm audit` 0 vulnerabilities. QML was run against Omarchy v4.6.3's `shell/Ui` and `shell/Commons` with Quickshell 0.3.2 on Ubuntu 26.04 (Qt 6.10.2, offscreen): the editor harness passed 6/6, the service integration passed, and the regression suite passed 71/71. While testing on Qt 6.10.2, `test_issue21_escapeSetting` failed because the `FloatingWindow` Escape `Shortcut` fired before `KeyboardField`'s `ShortcutOverride`; the shortcut now stands down while a `SettingNumber` is being edited, so Escape cancels the edit on both Qt 6.10 and Omarchy's Qt 6.11/6.12. Not verified on a running Omarchy 4.6.3 session or a physical Touch Bar.
 
 ## Omarchy 4.5.0 stable review
 
@@ -66,6 +77,7 @@ The lock-lifecycle check exercised actual hardware release/reacquisition without
 - A full system suspend/resume, hibernate, logout/login, and lid-close cycle. Do these in a dedicated testing session rather than interrupting active work.
 - Long-duration power consumption, burn-in behavior, and repeated USB disconnect stress.
 - Distribution testing with every supported Node LTS and a clean latest-stable T2 Omarchy installation.
+- A running Omarchy 4.6.3 session on a T2 Mac: editor layout, live preview, workspace blocks from `~/.local/state/omarchy/monitors/workspaces`, and the refreshed Touch Bar styling on the physical panel.
 
 ## Reproduce automated checks
 

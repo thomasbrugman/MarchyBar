@@ -4,15 +4,17 @@ Your Touch Bar, at home in Omarchy.
 
 MarchyBar is a native Omarchy shell plugin for Intel T2 MacBook Pro computers. It combines an editable Touch Bar with live controls, automatic app layouts, and an Omarchy-themed preset editor.
 
-**Compatibility target:** Omarchy 4.5.0 on Linux, with the T2 kernel (`linux-t2`) and `appletbdrm`. MarchyBar refuses hardware enablement with a recovery hint when a supported model boots any other kernel. Targets MacBookPro15,1–15,4 and MacBookPro16,1–16,4. Both 2170×60 and 2008×60 logical panels are supported; the renderer discovers actual DRM geometry and input ranges.
+**Compatibility target:** Omarchy 4.6.3 on Linux, with the T2 kernel (`linux-t2`) and `appletbdrm`. MarchyBar refuses hardware enablement with a recovery hint when a supported model boots any other kernel. Targets MacBookPro15,1–15,4 and MacBookPro16,1–16,4. Both 2170×60 and 2008×60 logical panels are supported; the renderer discovers actual DRM geometry and input ranges.
 
-Omarchy 4.5.0 has been reviewed against its source, but has not been run on a T2 Mac for this update. MarchyBar is not a macOS app: its renderer, preview backend and hardware integration rely on Linux APIs rather than AppKit or the macOS Touch Bar simulator. See [validation](docs/VALIDATION.md) for the test and hardware coverage.
+Omarchy 4.6.3 has been reviewed against its source, but has not been run on a T2 Mac for this update. MarchyBar is not a macOS app: its renderer, preview backend and hardware integration rely on Linux APIs rather than AppKit or the macOS Touch Bar simulator. See [validation](docs/VALIDATION.md) for the test and hardware coverage.
 
 ![MarchyBar native preset editor](preview.png)
 
 ## What you get
 
 - Six editable presets: Everyday, Focus, Media, Developer, Browser, and Classic.
+- A refreshed, theme-aware editor: a connection status pill, segmented tabs, card surfaces, a framed live Touch Bar preview, a widget inspector with per-type help, and one action bar for Undo, Redo, Reset, Try 20s, Save and Apply.
+- A refined Touch Bar look: hairline widget borders, pill slider tracks with a haloed knob, rounded meter bars, media progress and transport buttons, and an accented active workspace.
 - Live media transport and seeking, workspaces, battery, clock, CPU, memory, and focused-app information.
 - Continuous volume, display brightness, keyboard brightness, and Touch Bar brightness sliders.
 - Ordered application rules with wildcard matching and optional window-title filters.

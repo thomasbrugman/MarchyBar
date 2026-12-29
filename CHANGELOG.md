@@ -4,6 +4,14 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 
 ## Unreleased
 
+- Refresh the editor: a brand header with a connection status pill and Automatic control, segmented tabs, card surfaces, a framed live Touch Bar preview, a widget inspector with per-type help, numbered app-rule cards, and one bottom action bar for Undo, Redo, Reset, Try 20s, Save and Apply. All existing keyboard shortcuts, focus handling and editor behaviour are preserved.
+- Refresh the Touch Bar rendering: hairline borders around widgets, pill slider tracks with a haloed knob and bold percentage, rounded meter bars (urgent below 20% battery), rounded media transport buttons with a track progress bar, an accent-bordered active workspace, and a bold clock and app widget. Bundled presets are unchanged.
+- Update `preview.png` to the refreshed editor.
+- Fix per-monitor workspace blocks on Omarchy 4.6: read `~/.local/state/omarchy/monitors/workspaces` first and fall back to the Omarchy 4.5 `~/.local/state/omarchy/monitor-workspaces` file.
+- Keep Escape from closing the editor while a numeric device setting is being edited, on Qt versions where the window shortcut fires before the field's `ShortcutOverride`; Escape now cancels the edit consistently.
+- Document the Omarchy 4.6.0–4.6.3 compatibility review (source review only, no hardware): plugin APIs, lock IPC, CLI commands, Hyprland dispatchers and the T2 kernel interfaces MarchyBar uses remain in v4.6.3; the workspace state path was the only break found. `nodejs` is now an Omarchy base package.
+- Update the `semver` dev dependency to 7.8.6 to clear GHSA-rfgr-cjwv-66j6.
+
 ## 1.1.0 — 2026-11-26
 
 - Fix the battery percentage on worn T2 MacBook batteries by computing it from `charge_full`/`energy_full` instead of the kernel's design-capacity-relative value. The value is rounded to a whole number and is null when there is no battery. Contributed by @xteen16 (#60).
