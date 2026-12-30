@@ -4,6 +4,8 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 
 ## Unreleased
 
+## 1.2.0 — 2026-12-30
+
 - Refresh the editor: a brand header with a plain-language subtitle and connection status pill, segmented tabs, card surfaces, a framed live Touch Bar preview, and one bottom action bar for Reload, Undo, Redo, Restore/Delete, Try on Touch Bar, Save and Always use. All existing keyboard shortcuts, focus handling and editor behaviour are preserved.
 - Make the editor readable for new users: **Import preset…**/**Export preset…** name what they act on; the page row is labelled **Page**, **Default page**, **When holding Fn** and **Preview size (preview only)**, with a one-line explanation of pages; preview size is persisted in settings; the widget add row says **Add** and lists friendly widget names; **On tap** actions have readable names and the `logo` modifier is shown as **Super**.
 - Replace the App rules app text field with a picker: a new `apps.list` protocol method scans installed `.desktop` applications from the XDG application directories and folds in currently running Hyprland windows, showing friendly app names; **Custom pattern…** keeps the `*`, `?` and `|` syntax available. New rules start with **Any app** (`*`) instead of the last focused app, empty rule state is explained, arrow buttons disable at the ends, and disabled rules dim.
