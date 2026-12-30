@@ -19,6 +19,7 @@ test('real daemon protocol: preview, CRUD, app layouts, privacy, export, rollbac
   const ok=async(...args)=>{const r=await request(...args);assert.equal(r.ok,true,r.error);return r.data};
   assert.equal((await request('hello',{protocolVersion:2})).ok,false);
   assert.equal((await ok('hello',{protocolVersion:1})).presets.length,6);
+  const catalog=await ok('apps.list');assert.ok(Array.isArray(catalog.apps));assert.ok(catalog.apps.every(a=>typeof a.name==='string' && typeof a.pattern==='string'));
   assert.equal(fs.statSync(app.socketPath).mode&0o777,0o600);
   const p=await ok('preset.create',{name:'Integration',from:'everyday'});
   p.pages[0].widgets[0].label='My spaces';

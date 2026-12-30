@@ -31,7 +31,7 @@ PY
     trap 'rm -rf -- "$staging_dir"' EXIT
     echo "Preparing MarchyBar's renderer…" >&2
     pkg-config --exists cairo libdrm pangocairo librsvg-2.0 || {
-      echo "Missing build libraries. See README.md → Setup." >&2; exit 1;
+      echo "Missing build libraries. See README.md → Install." >&2; exit 1;
     }
     cp "$MARCHYBAR_ROOT/package.json" "$MARCHYBAR_ROOT/package-lock.json" "$MARCHYBAR_ROOT/binding.gyp" "$staging_dir/"
     cp -R "$MARCHYBAR_ROOT/native" "$staging_dir/"

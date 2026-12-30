@@ -69,15 +69,17 @@ The renderer and all user actions run as your desktop user. The helper authentic
 
 ## Use
 
-Select a preset to edit it. Changes stay in a draft until **Save**. **Apply** pins the saved preset; **Automatic** resumes app matching. Rules are evaluated from top to bottom, then the default preset is used. Editing the layout preserves the last app context so opening the editor doesn't change the layout under your cursor.
+Select a preset to edit it. Changes stay in a draft until **Save**. **Always use** pins the saved preset; **Automatic** resumes app matching. Rules are evaluated from top to bottom, then the default preset is used. Editing the layout preserves the last app context so opening the editor doesn't change the layout under your cursor.
 
-In **App rules**, each rule reads as a sentence: a rule name, the layout it shows, the app pattern it matches, and an optional window-title filter. **+ Add rule** starts with the app pattern `*` (every app) and the Everyday layout, so you can replace the pattern with something like `*firefox*` or `org.mozilla.firefox`.
+**Import preset…** loads a `.json` preset file exported by MarchyBar (or shared by someone else), and **Export preset…** saves the last saved version of this preset as a `.json` file. An imported preset can contain buttons that run commands, so only import files you trust.
+
+In **App rules**, pick the app from the list of installed applications and open windows, choose the preset it should show, and optionally narrow it by window title. **Custom pattern…** accepts the `*`, `?` and `|` pattern syntax for advanced rules. **+ Add rule** starts with **Any app** (`*`) and the Everyday preset. Rules run from top to bottom and the first matching rule wins.
 
 Device brightness is shown as 0–100%; 0% turns the light off. Numeric settings are saved on Enter or when leaving the field, and live updates do not overwrite an edit.
 
-Choose a page and click a widget in the preview or list. Drag across the preview to reorder, or use the arrow buttons. Width is a relative share of the space remaining after minimum touch-target widths. A page that cannot fit either supported geometry is rejected before saving. Put additional controls on another page.
+Choose a page and click a widget in the preview or list. Drag across the preview to reorder, or use the arrow buttons. Width is a relative share of the space remaining after minimum touch-target widths. A page that cannot fit either supported geometry is rejected before saving. Put additional controls on another page. **Default page** is shown first when the preset activates; **When holding Fn** shows the alternate page. **Preview size** only changes the preview; the real panel size is detected automatically and remembered in settings.
 
-**Try 20s** temporarily applies a draft and rolls back automatically. It never saves the draft. **Revert** ends the trial immediately. Closing with unsaved changes asks whether to discard them. **Reload** recovers from a stale-edit warning; **Reset** restores a bundled preset or deletes a custom one.
+**Try on Touch Bar** shows a draft on the real Touch Bar for 20 seconds and rolls back automatically. It never saves the draft. **Stop trial** ends the trial immediately. Closing with unsaved changes asks whether to discard them. **Reload** recovers from a stale-edit warning. **Restore original** resets a bundled preset to its factory version, and **Delete preset** removes a custom one.
 
 A button can send a key chord, control media, select a workspace/page/preset, launch a desktop app, or run an argument array. Commands execute directly without a shell. To intentionally use a shell, explicitly choose an argument array such as `["bash", "-lc", "your command"]`. Imported actions only run when activated; review actions from other people before using them.
 

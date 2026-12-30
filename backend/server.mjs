@@ -7,6 +7,7 @@ import { Store, atomicWrite } from './store.mjs';
 import { PROTOCOL_VERSION, TYPES, CHANNELS, validatePreset, selectPreset, DEFAULT_THEME, clamp } from './model.mjs';
 import { scene, normalizeTheme, Gesture } from './scene.mjs';
 import { LiveData, Actions, run } from './live.mjs';
+import { listApplications, runningApplications, appCatalog } from './apps.mjs';
 import { Device, Preview, diagnose } from './hardware.mjs';
 import { VERSION } from './version.mjs';
 
@@ -164,6 +165,12 @@ export class MarchyBar {
     switch (msg.method) {
       case 'hello': if (params.protocolVersion !== PROTOCOL_VERSION) throw new Error('Incompatible MarchyBar protocol version'); return this.snapshot();
       case 'get': return this.snapshot();
+      case 'apps.list': {
+        let clients = [];
+        try { clients = JSON.parse(await run('hyprctl', ['clients', '-j'])); } catch {}
+        const installed = listApplications();
+        return { apps: appCatalog(installed, runningApplications(clients, installed)) };
+      }
       case 'editor.present': {
         const windows = JSON.parse(await run('hyprctl', ['clients', '-j']));
         const w = windows.find(w => w.title === 'MarchyBar' && w.class === 'org.quickshell');

@@ -32,6 +32,7 @@ ShellRoot {
       if (["preset.restore","preset.delete","preset.save","rules.save","settings.save"].includes(h.method)) ok=ok && h.revision===snapshot.revision
       if(h.method==="settings.save" && rejectSettings) ok=false
       if(ok) {
+        if(h.method==="apps.list") data={apps:[{id:"firefox",name:"Firefox",pattern:"*firefox*",running:true},{id:"spotify",name:"Spotify",pattern:"*spotify*",running:false}]}
         if(h.method==="preset.save") { next.presets=next.presets.map(p=>p.id===h.params.preset.id?h.params.preset:p); data=h.params.preset }
         if(h.method==="rules.save") next.rules=h.params.rules
         if(h.method==="settings.save") Object.assign(next.settings,h.params.settings)
@@ -113,7 +114,7 @@ ShellRoot {
     }
     function test_issue9_reset_data() { return [{tag:"restore",id:"test"},{tag:"delete",id:"second"}] }
     function test_issue9_reset(data) {
-      editor.load(data.id);button("Reset").clicked()
+      editor.load(data.id);button(data.id==="test"?"Restore original":"Delete preset").clicked()
       var next=editor.copy(backend.snapshot);next.revision="r2";next.presets[0].name="Concurrent override";backend.snapshot=next
       editor.confirmAction()
       var req=backend.requests[backend.requests.length-1];compare(req.revision,"r1");compare(backend.error,"Rejected write");compare(backend.snapshot.presets[0].name,"Concurrent override")
@@ -130,7 +131,7 @@ ShellRoot {
       type(f,data.text);verify(f.acceptableInput);keyClick(Qt.Key_Return)
       compare(writes("settings.save")[0].params.settings.dimAfter, data.tag==="zero"?0:data.tag==="bound"?3600:1000)
     }
-    function test_issue15_pendingRules_data() { return ["Rule name","e.g. *firefox* or org.mozilla.firefox","Window title contains (optional)"].map(p=>({tag:p,placeholder:p})) }
+    function test_issue15_pendingRules_data() { return ["Rule name","Window title contains (optional)"].map(p=>({tag:p,placeholder:p})) }
     function test_issue15_pendingRules(data) {
       editor.tab=1;wait(10);var f=field(data.placeholder);type(f,"Pending text")
       var next=editor.copy(backend.snapshot);next.rules[0].title="External change";next.revision="r2";backend.snapshot=next;wait(10)
@@ -190,7 +191,7 @@ ShellRoot {
     }
     function test_issue9_unchanged_data() { return [{tag:"restore",id:"test"},{tag:"delete",id:"second"}] }
     function test_issue9_unchanged(data) {
-      editor.load(data.id);button("Reset").clicked();editor.confirmAction();compare(backend.error,"")
+      editor.load(data.id);button(data.id==="test"?"Restore original":"Delete preset").clicked();editor.confirmAction();compare(backend.error,"")
       var req=backend.requests[backend.requests.length-1];compare(req.revision,"r1");compare(req.method,data.id==="test"?"preset.restore":"preset.delete")
     }
     function test_issue10_rejectThenUnrelatedSave() {
@@ -320,7 +321,7 @@ ShellRoot {
       var f=widthField();type(f,data.valid?"8.5":"")
       if(data.path==="list") { var b=button("2  slider");mouseClick(b,b.width/2,b.height/2) }
       if(data.path==="page") { select(dropdown("main"),1);wait(10) }
-      if(data.path==="add") { var b=button("+");mouseClick(b,b.width/2,b.height/2) }
+      if(data.path==="add") { var b=button("Add");mouseClick(b,b.width/2,b.height/2) }
       if(data.path==="move") { var b=button("\u2192");mouseClick(b,b.width/2,b.height/2) }
       if(data.path==="undo") { var b=button("Undo");mouseClick(b,b.width/2,b.height/2) }
       if(!data.valid) {
@@ -376,6 +377,31 @@ ShellRoot {
     function test_cleanup_emptyRules() {
       editor.ruleDraft=[];editor.ruleTextEdits=({});editor.rulesBaseline="[]";editor.tab=1;wait(10)
       verify(child(content(),x=>x.text==="No app rules yet")!==null)
+    }
+    function appDropdown() { return child(content(),x=>x.options && x.options.some(o=>o.label==="Custom pattern…")) }
+    function test_appPicker_choose() {
+      editor.tab=1;wait(10)
+      var d=appDropdown();verify(d!==null)
+      var index=d.options.findIndex(o=>o.value==="*spotify*");verify(index>=0)
+      select(d,index);wait(10)
+      compare(editor.ruleDraft[0].app,"*spotify*")
+    }
+    function test_appPicker_custom() {
+      editor.tab=1;wait(10)
+      var d=appDropdown();verify(d!==null)
+      select(d,d.options.length-1);wait(10)
+      verify(editor.promptVisible)
+      var f=child(content(),x=>x.objectName==="promptField")
+      type(f,"*.foo*");keyClick(Qt.Key_Return);wait(10)
+      compare(editor.ruleDraft[0].app,"*.foo*")
+    }
+    function test_cleanup_labels() {
+      editor.tab=0
+      verify(button("Import preset…")!==null)
+      verify(button("Export preset…")!==null)
+      verify(button("Try on Touch Bar")!==null)
+      verify(button("Always use")!==null)
+      compare(button("Reset"),null)
     }
   }
   Component { id:transportFactory; QtObject { property bool connected:true; function write(data) {} function flush() {} } }

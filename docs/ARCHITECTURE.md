@@ -88,6 +88,8 @@ Response:
 
 Errors set `ok:false` and `error`, optionally `errors`. Configuration mutations require the current revision and reject stale edits. UI requests retain the revision from when editing started. `get` returns current state; state/frame events keep clients synchronized.
 
-Methods: `hello`, `get`, `preset.create`, `preset.save`, `preset.delete`, `preset.restore`, `preset.import`, `preset.export`, `preset.apply`, `file.import`, `file.export`, `rules.save`, `settings.save`, `automatic`, `preview`, `preview.close`, `try`, `revert`, `page`, `theme`, `heartbeat`, `hardware.enable`, `hardware.disable`, `diagnostics`, `editor.present`, `shutdown`. `simulate` is available exclusively in a hardware-free preview instance.
+Methods: `hello`, `get`, `apps.list`, `preset.create`, `preset.save`, `preset.delete`, `preset.restore`, `preset.import`, `preset.export`, `preset.apply`, `file.import`, `file.export`, `rules.save`, `settings.save`, `automatic`, `preview`, `preview.close`, `try`, `revert`, `page`, `theme`, `heartbeat`, `hardware.enable`, `hardware.disable`, `diagnostics`, `editor.present`, `shutdown`. `simulate` is available exclusively in a hardware-free preview instance.
+
+`apps.list` returns `{ apps: [{ id, name, pattern, icon, running }] }` from installed `.desktop` entries in the XDG application directories, folded with currently running Hyprland windows (excluding Quickshell itself). Each app carries a generated `*name*` pattern that the App rules picker uses as the rule's `app` value; custom patterns remain supported.
 
 `file.import` reads a regular local JSON file no larger than 1 MiB. `file.export` writes atomically and refuses destination symlinks. These are user-session operations, never privileged helper operations.
