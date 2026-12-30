@@ -110,7 +110,6 @@ Item {
     onEditingFinished: commitEdit()
     Component.onDestruction: clearEdit()
   }
-  component Line: Rectangle { implicitHeight: 1; Layout.fillWidth: true; color: Color.muted; opacity: 0.3 }
   component Card: Rectangle {
     id: card
     property real padding: 12
@@ -127,19 +126,6 @@ Item {
   function copy(v) { return JSON.parse(JSON.stringify(v)) }
   function widgetGlyph(type) {
     return ({button:"▭", slider:"◐", media:"▶", workspaces:"▦", clock:"◷", battery:"▮", cpu:"◈", memory:"▤", app:"▣", spacer:"⋯"})[type] || "•"
-  }
-  function widgetHelp(type) {
-    return ({
-      slider: "Channel chooses which system value this slider controls. Width is a relative share of the page.",
-      media: "Shows the active media player with previous, play/pause and next controls.",
-      workspaces: "Shows the workspaces on the focused monitor. Tap one to switch to it.",
-      clock: "Shows the current time and date. No further setup is needed.",
-      battery: "Shows the battery level, charge state and a low-battery indicator.",
-      cpu: "Shows current CPU usage with a live meter.",
-      memory: "Shows current memory usage with a live meter.",
-      app: "Shows the focused application name and window title.",
-      spacer: "Reserves empty space on the Touch Bar so neighbouring widgets stay apart."
-    })[type] || ""
   }
   function call(method, params, callback, revision) { if (service) service.request(method, params, callback, revision) }
   function open(payload) {
@@ -291,34 +277,20 @@ Item {
 
     ColumnLayout {
       enabled: !root.modalActive
-      anchors.fill: parent; anchors.margins: 24; spacing: 14
+      anchors.fill: parent; anchors.margins: 24; spacing: 16
 
       // ── Header ───────────────────────────────────────────────────────────
       RowLayout {
         Layout.fillWidth: true
         spacing: 14
         Rectangle {
-          implicitWidth: 48; implicitHeight: 48
+          implicitWidth: 44; implicitHeight: 44
           radius: Style.cornerRadius
           color: root.accentSoft
           border.width: 1; border.color: root.accentLine
           Label { anchors.centerIn: parent; text: "▰"; color: Color.accent; font.pixelSize: Style.font.display; font.bold: true }
         }
-        ColumnLayout {
-          spacing: 1
-          RowLayout {
-            spacing: 10
-            Label { text: "MarchyBar"; font.pixelSize: Style.font.display; font.bold: true }
-            Rectangle {
-              implicitWidth: badgeLabel.implicitWidth + 16; implicitHeight: badgeLabel.implicitHeight + 8
-              radius: Style.cornerRadius
-              color: root.surface
-              border.width: 1; border.color: root.hairline
-              Label { id: badgeLabel; anchors.centerIn: parent; text: "Touch Bar for Omarchy"; font.pixelSize: Style.font.caption; color: Color.muted }
-            }
-          }
-          Hint { text: "Your Touch Bar, at home in Omarchy." }
-        }
+        Label { text: "MarchyBar"; font.pixelSize: Style.font.display; font.bold: true }
         Item { Layout.fillWidth: true }
         Rectangle {
           implicitWidth: statusRow.implicitWidth + 26; implicitHeight: statusRow.implicitHeight + 14
@@ -333,13 +305,12 @@ Item {
             Label { text: root.statusText; color: root.statusColor; font.bold: true }
           }
         }
-        Button { text: "Automatic"; selected: Boolean(root.model.settings.automatic && !root.model.settings.pinnedPreset); tooltipText: "Follow your app rules"; onClicked: root.call("automatic",{}) }
+        Button { text: "Automatic"; selected: Boolean(root.model.settings.automatic && !root.model.settings.pinnedPreset); tooltipText: root.model.reason || "Follow your app rules"; onClicked: root.call("automatic",{}) }
       }
 
       // ── Tabs ─────────────────────────────────────────────────────────────
       RowLayout {
         Layout.fillWidth: true
-        spacing: 12
         Rectangle {
           implicitWidth: tabRow.implicitWidth + 10; implicitHeight: tabRow.implicitHeight + 10
           radius: Style.cornerRadius
@@ -355,11 +326,7 @@ Item {
             }
           }
         }
-        Item { Layout.fillWidth: true }
-        Hint { text: root.model.reason || ""; Layout.maximumWidth: 450; horizontalAlignment: Text.AlignRight }
       }
-
-      Line {}
 
       // ── Alert / notice banner ───────────────────────────────────────────
       Rectangle {
@@ -384,15 +351,9 @@ Item {
 
         // ── Presets ────────────────────────────────────────────────────────
         RowLayout {
-          spacing: 18
+          spacing: 20
           ColumnLayout {
-            Layout.preferredWidth: 236; Layout.maximumWidth: 236; Layout.fillHeight: true; spacing: 10
-            RowLayout {
-              Layout.fillWidth: true
-              Hint { text: "YOUR PRESETS" }
-              Item { Layout.fillWidth: true }
-              Hint { text: String((root.model.presets || []).length) }
-            }
+            Layout.preferredWidth: 224; Layout.maximumWidth: 224; Layout.fillHeight: true; spacing: 8
             Rectangle {
               Layout.fillWidth: true; Layout.fillHeight: true
               color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
@@ -414,7 +375,6 @@ Item {
               Button { text: "Import"; bordered: true; onClicked: root.guard(() => { root.exporting = false; fileDialog.open() }) }
               Item { Layout.fillWidth: true }
             }
-            Hint { Layout.fillWidth: true; text: "Choose a preset to edit. Apply pins it; Automatic follows your app rules." }
           }
           ColumnLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; spacing: 12; visible: root.draft !== null
@@ -456,14 +416,7 @@ Item {
               ColumnLayout {
                 id: previewColumn
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                spacing: 8
-                RowLayout {
-                  spacing: 8
-                  Hint { text: "LIVE PREVIEW"; color: Color.accent; font.bold: true }
-                  Hint { text: "· click to select · drag to reorder" }
-                  Item { Layout.fillWidth: true }
-                  Hint { text: root.previewWidth + " × 60" }
-                }
+                spacing: 6
                 Rectangle {
                   Layout.fillWidth: true
                   implicitHeight: 56
@@ -502,6 +455,7 @@ Item {
                     }
                   }
                 }
+                Hint { Layout.fillWidth: true; text: "Click to select · drag to reorder"; horizontalAlignment: Text.AlignHCenter }
                 Label { Layout.fillWidth: true; visible: root.previewError !== ""; text: root.previewError; color: Color.urgent }
               }
             }
@@ -509,11 +463,10 @@ Item {
             RowLayout {
               Layout.fillHeight: true; Layout.fillWidth: true; spacing: 14
               Rectangle {
-                Layout.preferredWidth: 236; Layout.maximumWidth: 236; Layout.fillHeight: true
+                Layout.preferredWidth: 224; Layout.maximumWidth: 224; Layout.fillHeight: true
                 color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
                 ColumnLayout {
                   anchors.fill: parent; anchors.margins: 8; spacing: 8
-                  Hint { text: "WIDGETS" }
                   Controls.ScrollView {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     contentWidth: availableWidth; clip: true
@@ -535,14 +488,13 @@ Item {
                 Layout.fillHeight: true; Layout.fillWidth: true
                 color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
                 Controls.ScrollView {
-                  anchors.fill: parent; anchors.margins: 12
+                  anchors.fill: parent; anchors.margins: 14
                   contentWidth: availableWidth; clip: true
                   ColumnLayout {
                     width: parent.width; spacing: 10; visible: Boolean(root.widget !== null)
                     RowLayout {
                       spacing: 6
                       Label { text: root.widget ? root.widget.type.toUpperCase() : ""; font.bold: true; Layout.fillWidth: true }
-                      Hint { text: root.widget ? ((root.widgetIndex + 1) + " / " + root.page.widgets.length) : "" }
                       Button { text: "←"; tooltipText: "Move left"; onClicked: root.moveWidget(root.widgetIndex, root.widgetIndex - 1) }
                       Button { text: "→"; tooltipText: "Move right"; onClicked: root.moveWidget(root.widgetIndex, root.widgetIndex + 1) }
                       Button { text: "Remove"; enabled: root.page && root.page.widgets.length > 1; onClicked: { if(!root.commitFields())return; root.mutate(d => d.pages[root.pageIndex].widgets.splice(root.widgetIndex, 1)); root.widgetIndex = Math.max(0, root.widgetIndex - 1) } }
@@ -550,43 +502,41 @@ Item {
                     KeyboardField { Layout.fillWidth: true; text: root.widget ? root.widget.label || "" : ""; placeholderText: "Widget label"; onKeyboardEdited: root.changeWidget("label", text) }
                     RowLayout {
                       spacing: 8
-                      Hint { text: "Width" }
+                      Hint { text: "Width"; Layout.preferredWidth: 64 }
                       DraftField { Layout.preferredWidth: 70; text: root.widget ? String(root.widget.weight) : "1"; validator: DoubleValidator { bottom: 0.25; top: 12; decimals: 2 } applyValue: value => root.changeWidget("weight", Number.fromLocaleString(Qt.locale(validator.locale), value)) }
-                      Hint { text: "Relative share of available space"; Layout.fillWidth: true }
+                      Item { Layout.fillWidth: true }
                     }
-                    Dropdown { visible: Boolean(root.widget && root.widget.type === "slider"); Layout.fillWidth: true; options: root.model.channels || []; modelValue: root.widget ? root.widget.channel || "volume" : "volume"; onChanged: value => root.changeWidget("channel", value) }
-                    Rectangle {
-                      visible: Boolean(root.widget && root.widget.type === "button"); Layout.fillWidth: true
-                      implicitHeight: buttonSection.implicitHeight + 20
-                      radius: Style.cornerRadius
-                      color: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.03)
-                      border.width: 1; border.color: root.hairline
-                      ColumnLayout {
-                        id: buttonSection
-                        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                        spacing: 10
-                        Hint { text: "ON TAP" }
-                        Dropdown { Layout.fillWidth: true; options: ["key","media","workspace","launch","command","preset","page"]; modelValue: root.widget && root.widget.action ? root.widget.action.type : "key"; onChanged: value => { if(root.commitFields()) root.changeWidget("action", root.defaultAction(value)) } }
-                        KeyboardField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "key"); text: root.widget && root.widget.action ? root.widget.action.key || "" : ""; placeholderText: "Key (Return, F1, s…)"; onKeyboardEdited: root.actionField("key", text) }
-                        RowLayout {
-                          visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "key")
-                          spacing: 6
-                          Repeater { model: ["ctrl","alt","shift","logo"]
-                            Button { required property string modelData; text: modelData; selected: Boolean(root.widget && root.widget.action && (root.widget.action.modifiers || []).includes(modelData)); onClicked: { var m = (root.widget.action.modifiers || []).slice(); var i = m.indexOf(modelData); if(i < 0) m.push(modelData); else m.splice(i, 1); root.actionField("modifiers", m) } }
-                          }
-                        }
-                        Dropdown { visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "media"); Layout.fillWidth: true; options: ["play-pause","previous","next","stop"]; modelValue: root.widget && root.widget.action ? root.widget.action.command || "play-pause" : "play-pause"; onChanged: value => root.actionField("command", value) }
-                        DraftField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "workspace"); text: root.widget && root.widget.action ? String(root.widget.action.workspace || 1) : "1"; validator: IntValidator { bottom: 1; top: 99 } applyValue: value => root.actionField("workspace", Number.fromLocaleString(Qt.locale(validator.locale), value)) }
-                        KeyboardField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "launch"); text: root.widget && root.widget.action ? root.widget.action.desktop || "" : ""; placeholderText: "Application desktop ID"; onKeyboardEdited: root.actionField("desktop", text) }
-                        DraftField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "command"); text: root.widget && root.widget.action ? JSON.stringify(root.widget.action.argv || []) : "[]"; placeholderText: '["program", "argument"]'; applyValue: value => { var argv = JSON.parse(value); if(!Array.isArray(argv) || !argv.length || argv.some(a => typeof a !== "string")) throw new Error("Use a JSON array of command arguments"); root.actionField("argv", argv) } }
-                        Button { visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "command"); text: "Run independently"; selected: Boolean(root.widget && root.widget.action && root.widget.action.detached); tooltipText: "For applications that stay open. Do not wait for exit or capture output."; onClicked: root.actionField("detached", !root.widget.action.detached) }
-                        Dropdown { visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "preset"); Layout.fillWidth: true; options: root.presetOptions; modelValue: root.widget && root.widget.action ? root.widget.action.preset || "everyday" : "everyday"; onChanged: value => root.actionField("preset", value) }
-                        Dropdown { visible: Boolean(root.widget && root.widget.action && root.widget.action.type === "page"); Layout.fillWidth: true; options: root.pageOptions; modelValue: root.widget && root.widget.action ? root.widget.action.page || "" : ""; onChanged: value => root.actionField("page", value) }
-                        Hint { visible: root.widget && root.widget.type === "button"; text: "HOLD ACTION · optional JSON" }
-                        DraftField { visible: root.widget && root.widget.type === "button"; Layout.fillWidth: true; text: root.widget && root.widget.holdAction ? JSON.stringify(root.widget.holdAction) : ""; placeholderText: '{"type":"media","command":"play-pause"}'; applyValue: value => { var action = value.trim() ? JSON.parse(value) : null; if(action !== null && (typeof action !== "object" || Array.isArray(action) || !action.type)) throw new Error("Hold action must be an action object"); root.mutate(d => { if(action) d.pages[root.pageIndex].widgets[root.widgetIndex].holdAction = action; else delete d.pages[root.pageIndex].widgets[root.widgetIndex].holdAction }) } }
+                    RowLayout {
+                      visible: Boolean(root.widget && root.widget.type === "slider"); spacing: 8
+                      Hint { text: "Channel"; Layout.preferredWidth: 64 }
+                      Dropdown { Layout.fillWidth: true; options: root.model.channels || []; modelValue: root.widget ? root.widget.channel || "volume" : "volume"; onChanged: value => root.changeWidget("channel", value) }
+                    }
+                    RowLayout {
+                      visible: Boolean(root.widget && root.widget.type === "button"); spacing: 8
+                      Hint { text: "On tap"; Layout.preferredWidth: 64 }
+                      Dropdown { Layout.fillWidth: true; options: ["key","media","workspace","launch","command","preset","page"]; modelValue: root.widget && root.widget.action ? root.widget.action.type : "key"; onChanged: value => { if(root.commitFields()) root.changeWidget("action", root.defaultAction(value)) } }
+                    }
+                    KeyboardField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "key"); text: root.widget && root.widget.action ? root.widget.action.key || "" : ""; placeholderText: "Key (Return, F1, s…)"; onKeyboardEdited: root.actionField("key", text) }
+                    RowLayout {
+                      visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "key")
+                      spacing: 6
+                      Item { Layout.preferredWidth: 64 }
+                      Repeater { model: ["ctrl","alt","shift","logo"]
+                        Button { required property string modelData; text: modelData; selected: Boolean(root.widget && root.widget.action && (root.widget.action.modifiers || []).includes(modelData)); onClicked: { var m = (root.widget.action.modifiers || []).slice(); var i = m.indexOf(modelData); if(i < 0) m.push(modelData); else m.splice(i, 1); root.actionField("modifiers", m) } }
                       }
                     }
-                    Hint { visible: Boolean(root.widget) && root.widget.type !== "button"; Layout.fillWidth: true; text: root.widget ? root.widgetHelp(root.widget.type) : "" }
+                    Dropdown { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "media"); options: ["play-pause","previous","next","stop"]; modelValue: root.widget && root.widget.action ? root.widget.action.command || "play-pause" : "play-pause"; onChanged: value => root.actionField("command", value) }
+                    DraftField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "workspace"); text: root.widget && root.widget.action ? String(root.widget.action.workspace || 1) : "1"; validator: IntValidator { bottom: 1; top: 99 } applyValue: value => root.actionField("workspace", Number.fromLocaleString(Qt.locale(validator.locale), value)) }
+                    KeyboardField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "launch"); text: root.widget && root.widget.action ? root.widget.action.desktop || "" : ""; placeholderText: "Application desktop ID"; onKeyboardEdited: root.actionField("desktop", text) }
+                    DraftField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "command"); text: root.widget && root.widget.action ? JSON.stringify(root.widget.action.argv || []) : "[]"; placeholderText: '["program", "argument"]'; applyValue: value => { var argv = JSON.parse(value); if(!Array.isArray(argv) || !argv.length || argv.some(a => typeof a !== "string")) throw new Error("Use a JSON array of command arguments"); root.actionField("argv", argv) } }
+                    Button { visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "command"); text: "Run independently"; selected: Boolean(root.widget && root.widget.action && root.widget.action.detached); tooltipText: "For applications that stay open. Do not wait for exit or capture output."; onClicked: root.actionField("detached", !root.widget.action.detached) }
+                    Dropdown { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "preset"); options: root.presetOptions; modelValue: root.widget && root.widget.action ? root.widget.action.preset || "everyday" : "everyday"; onChanged: value => root.actionField("preset", value) }
+                    Dropdown { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "page"); options: root.pageOptions; modelValue: root.widget && root.widget.action ? root.widget.action.page || "" : ""; onChanged: value => root.actionField("page", value) }
+                    RowLayout {
+                      visible: Boolean(root.widget && root.widget.type === "button"); spacing: 8
+                      Hint { text: "Hold"; Layout.preferredWidth: 64 }
+                      DraftField { Layout.fillWidth: true; text: root.widget && root.widget.holdAction ? JSON.stringify(root.widget.holdAction) : ""; placeholderText: '{"type":"media","command":"play-pause"}'; applyValue: value => { var action = value.trim() ? JSON.parse(value) : null; if(action !== null && (typeof action !== "object" || Array.isArray(action) || !action.type)) throw new Error("Hold action must be an action object"); root.mutate(d => { if(action) d.pages[root.pageIndex].widgets[root.widgetIndex].holdAction = action; else delete d.pages[root.pageIndex].widgets[root.widgetIndex].holdAction }) } }
+                    }
                   }
                 }
               }
@@ -618,43 +568,38 @@ Item {
         // ── App rules ──────────────────────────────────────────────────────
         ColumnLayout {
           spacing: 12
-          RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-            Label { text: "A layout for every app"; font.bold: true; font.pixelSize: Style.font.heading }
-            Item { Layout.fillWidth: true }
-            Rectangle {
-              implicitWidth: currentAppRow.implicitWidth + 20; implicitHeight: currentAppRow.implicitHeight + 10
-              radius: Style.cornerRadius
-              color: root.accentSoft
-              border.width: 1; border.color: root.accentLine
-              RowLayout {
-                id: currentAppRow
-                anchors.centerIn: parent
-                spacing: 6
-                Hint { text: "CURRENT APP" }
-                Label { text: root.model.data.app || "None"; color: Color.accent; font.bold: true }
-              }
-            }
-          }
-          Hint { text: "Rules run from top to bottom. Use * for any text, ? for one character, and | for alternatives. A pinned preset pauses switching."; Layout.fillWidth: true }
+          Label { text: "A layout for every app"; font.bold: true; font.pixelSize: Style.font.heading }
+          Hint { text: "Pick a layout for each app. The first matching rule wins, so order matters."; Layout.fillWidth: true }
           Controls.ScrollView {
             Layout.fillWidth: true; Layout.fillHeight: true; clip: true
             contentWidth: availableWidth
             ColumnLayout {
               width: parent.width; spacing: 10
+              Rectangle {
+                visible: root.ruleDraft.length === 0
+                Layout.fillWidth: true
+                implicitHeight: emptyRules.implicitHeight + 36
+                color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
+                ColumnLayout {
+                  id: emptyRules
+                  anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 18
+                  spacing: 4
+                  Label { text: "No app rules yet"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                  Hint { text: "Add a rule to choose a Touch Bar layout for specific apps."; Layout.alignment: Qt.AlignHCenter }
+                }
+              }
               Repeater { model: root.ruleDraft
                 Rectangle {
                   id: ruleRow
                   required property var modelData
                   required property int index
                   Layout.fillWidth: true
-                  implicitHeight: ruleColumn.implicitHeight + 20
+                  implicitHeight: ruleColumn.implicitHeight + 24
                   color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
                   ColumnLayout {
                     id: ruleColumn
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                    spacing: 8
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12
+                    spacing: 10
                     RowLayout {
                       spacing: 8
                       Rectangle {
@@ -664,14 +609,17 @@ Item {
                       }
                       Ui.ToggleSwitch { checked: ruleRow.modelData.enabled; onToggled: root.editRule(ruleRow.index, "enabled", !checked) }
                       KeyboardField { Layout.fillWidth: true; text: ruleRow.modelData.name; placeholderText: "Rule name"; onKeyboardEdited: root.editRuleText(ruleRow.modelData.id, "name", text) }
-                      Dropdown { Layout.preferredWidth: 200; options: root.presetOptions; modelValue: ruleRow.modelData.preset; onChanged: value => root.editRule(ruleRow.index, "preset", value) }
+                      Hint { text: "Layout" }
+                      Dropdown { Layout.preferredWidth: 180; options: root.presetOptions; modelValue: ruleRow.modelData.preset; onChanged: value => root.editRule(ruleRow.index, "preset", value) }
                       Button { text: "↑"; tooltipText: "Move up"; onClicked: root.moveRule(ruleRow.index, -1) }
                       Button { text: "↓"; tooltipText: "Move down"; onClicked: root.moveRule(ruleRow.index, 1) }
                       Button { text: "Remove"; onClicked: { var r = root.copy(root.editedRules); r.splice(ruleRow.index, 1); root.ruleTextEdits = ({}); root.ruleDraft = r } }
                     }
                     RowLayout {
                       spacing: 8
-                      KeyboardField { Layout.fillWidth: true; text: ruleRow.modelData.app; placeholderText: "Application pattern"; onKeyboardEdited: root.editRuleText(ruleRow.modelData.id, "app", text) }
+                      Hint { text: "App"; Layout.preferredWidth: 34 }
+                      KeyboardField { Layout.fillWidth: true; text: ruleRow.modelData.app; placeholderText: "e.g. *firefox* or org.mozilla.firefox"; onKeyboardEdited: root.editRuleText(ruleRow.modelData.id, "app", text) }
+                      Hint { text: "Title"; Layout.preferredWidth: 34 }
                       KeyboardField { Layout.fillWidth: true; text: ruleRow.modelData.title; placeholderText: "Window title contains (optional)"; onKeyboardEdited: root.editRuleText(ruleRow.modelData.id, "title", text) }
                     }
                   }
@@ -681,7 +629,7 @@ Item {
           }
           RowLayout {
             spacing: 8
-            Button { text: "+ Add rule"; bordered: true; onClicked: { var r = root.copy(root.editedRules); r.push({id:"rule-"+Date.now(),name:"New rule",enabled:true,app:root.model.data.app || "*",title:"",preset:"everyday"}); root.ruleTextEdits = ({}); root.ruleDraft = r } }
+            Button { text: "+ Add rule"; bordered: true; onClicked: { var r = root.copy(root.editedRules); r.push({id:"rule-"+Date.now(),name:"New rule",enabled:true,app:"*",title:"",preset:"everyday"}); root.ruleTextEdits = ({}); root.ruleDraft = r } }
             Item { Layout.fillWidth: true }
             Button { text: "Discard"; enabled: root.rulesDirty; onClicked: root.loadRules() }
             Button { text: "Save rules"; bordered: true; selected: root.rulesDirty; enabled: root.rulesDirty && !root.savingRules; onClicked: root.saveRules() }
@@ -698,20 +646,19 @@ Item {
             Card {
               Layout.fillWidth: true
               padding: 14
-              spacing: 10
+              spacing: 12
               RowLayout {
                 spacing: 10
                 Label { text: "Touch Bar"; font.bold: true; font.pixelSize: Style.font.heading }
                 Item { Layout.fillWidth: true }
-                Hint { text: (root.model.hardware.model || "Detecting hardware") + " · " + (root.model.hardware.kernel || "") }
+                Hint { text: (root.model.hardware.model || "Detecting hardware") + (root.model.hardware.kernel ? " · " + root.model.hardware.kernel : "") }
               }
               Label { visible: Boolean(root.model.hardware.kernelNote); text: root.model.hardware.kernelNote || ""; color: Color.urgent; wrapMode: Text.Wrap; Layout.fillWidth: true }
-              Hint { text: "The one-time device helper gives MarchyBar access only to the Touch Bar and the built-in keyboard for Fn and wake detection. Disabling restores the previous firmware mode."; Layout.fillWidth: true }
               RowLayout {
                 spacing: 8
-                Button { text: "Set up Touch Bar"; bordered: true; enabled: Boolean(root.service); onClicked: root.service.setupSystem() }
-                Button { text: root.model.status === "ready" ? "Disable Touch Bar" : "Enable Touch Bar"; bordered: true; enabled: Boolean(root.model.hardware.broker); onClicked: root.call(root.model.status === "ready" ? "hardware.disable" : "hardware.enable", {}) }
-                Button { text: "Refresh diagnostics"; onClicked: root.call("diagnostics", {}, (ok, d) => { if(ok) diagnostic.text = JSON.stringify(d, null, 2) }) }
+                Button { text: "Set up Touch Bar"; bordered: true; enabled: Boolean(root.service); tooltipText: "Install or update the device helper"; onClicked: root.service.setupSystem() }
+                Button { text: root.model.status === "ready" ? "Disable Touch Bar" : "Enable Touch Bar"; bordered: true; enabled: Boolean(root.model.hardware.broker); tooltipText: root.model.status === "ready" ? "Restore the previous firmware controls" : "Enable the Touch Bar"; onClicked: root.call(root.model.status === "ready" ? "hardware.disable" : "hardware.enable", {}) }
+                Button { text: "Refresh diagnostics"; tooltipText: "Show detected hardware, kernel and backend details"; onClicked: root.call("diagnostics", {}, (ok, d) => { if(ok) diagnostic.text = JSON.stringify(d, null, 2) }) }
               }
             }
 
@@ -733,16 +680,15 @@ Item {
               RowLayout { spacing: 10; Hint { text: "Touch Bar brightness (0–100%)"; Layout.preferredWidth: 300 } SettingNumber { id: brightnessField; Layout.preferredWidth: 120; savedValue: Math.round((root.model.settings.brightness ?? 128) / 255 * 100); minimum: 0; maximum: 100; onCommitted: (value, complete) => root.call("settings.save", {settings:{brightness:Math.round(value / 100 * 255)}}, complete) } }
               RowLayout { spacing: 10; Hint { text: "Dim after seconds (0 = never)"; Layout.preferredWidth: 300 } SettingNumber { id: dimAfterField; objectName: "dimAfter"; Layout.preferredWidth: 120; savedValue: root.model.settings.dimAfter ?? 0; maximum: 3600; onCommitted: (value, complete) => root.call("settings.save", {settings:{dimAfter:value}}, complete) } }
               RowLayout { spacing: 10; Hint { text: "Turn off after seconds (0 = never)"; Layout.preferredWidth: 300 } SettingNumber { id: offAfterField; objectName: "offAfter"; Layout.preferredWidth: 120; savedValue: root.model.settings.offAfter ?? 0; maximum: 7200; onCommitted: (value, complete) => root.call("settings.save", {settings:{offAfter:value}}, complete) } }
-              Hint { text: "Preview supports both T2 Touch Bar widths. MarchyBar discovers the real panel size and touch coordinates when enabled. The original firmware controls return when the desktop locks."; Layout.fillWidth: true }
             }
 
             Card {
+              visible: diagnostic.text !== ""
               Layout.fillWidth: true
               padding: 14
               spacing: 8
               Label { text: "Diagnostics"; font.bold: true; font.pixelSize: Style.font.heading }
               Label { id: diagnostic; Layout.fillWidth: true; text: ""; font.pixelSize: Style.font.bodySmall; color: Color.muted; wrapMode: Text.Wrap }
-              Hint { visible: diagnostic.text === ""; text: "Use Refresh diagnostics in the Touch Bar section to inspect the detected hardware, kernel and backend."; Layout.fillWidth: true }
             }
 
             Card {
@@ -750,11 +696,10 @@ Item {
               padding: 14
               spacing: 10
               Label { text: "Updates"; font.bold: true; font.pixelSize: Style.font.heading }
-              Hint { text: "Update MarchyBar on its own, or update Omarchy too. The editor closes during updates. The Touch Bar returns automatically if enabled. Device helper changes still require Set up Touch Bar."; Layout.fillWidth: true }
+              Hint { text: "Updates run in a terminal and may restart the shell."; Layout.fillWidth: true }
               RowLayout {
                 spacing: 8
                 Button { text: "Update MarchyBar"; bordered: true; enabled: Boolean(root.service); onClicked: root.updateSystem(false) }
-                Button { text: "Update with Omarchy"; bordered: true; enabled: Boolean(root.service); onClicked: root.updateSystem(true) }
               }
             }
           }

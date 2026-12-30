@@ -4,13 +4,15 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 
 ## Unreleased
 
-- Refresh the editor: a brand header with a connection status pill and Automatic control, segmented tabs, card surfaces, a framed live Touch Bar preview, a widget inspector with per-type help, numbered app-rule cards, and one bottom action bar for Undo, Redo, Reset, Try 20s, Save and Apply. All existing keyboard shortcuts, focus handling and editor behaviour are preserved.
+- Refresh the editor: a brand header with a connection status pill and Automatic control, segmented tabs, card surfaces, a framed live Touch Bar preview, and one bottom action bar for Undo, Redo, Reset, Try 20s, Save and Apply. All existing keyboard shortcuts, focus handling and editor behaviour are preserved.
+- Clean up the editor: removed redundant captions, helper paragraphs and the always-empty Diagnostics card; App rules now label each field, explain the rule order in one line, use an example app-pattern placeholder, show an empty state, and start a new rule with `*` instead of guessing the last focused app.
+- Remove the **Update with Omarchy** button from Device settings and keep **Update MarchyBar**; `marchybar update --with-omarchy` remains available on the command line.
 - Refresh the Touch Bar rendering: hairline borders around widgets, pill slider tracks with a haloed knob and bold percentage, rounded meter bars (urgent below 20% battery), rounded media transport buttons with a track progress bar, an accent-bordered active workspace, and a bold clock and app widget. Bundled presets are unchanged.
 - Update `preview.png` to the refreshed editor.
 - Fix per-monitor workspace blocks on Omarchy 4.6: read `~/.local/state/omarchy/monitors/workspaces` first and fall back to the Omarchy 4.5 `~/.local/state/omarchy/monitor-workspaces` file.
 - Keep Escape from closing the editor while a numeric device setting is being edited, on Qt versions where the window shortcut fires before the field's `ShortcutOverride`; Escape now cancels the edit consistently.
 - Document the Omarchy 4.6.0–4.6.3 compatibility review (source review only, no hardware): plugin APIs, lock IPC, CLI commands, Hyprland dispatchers and the T2 kernel interfaces MarchyBar uses remain in v4.6.3; the workspace state path was the only break found. `nodejs` is now an Omarchy base package.
-- Update the `semver` dev dependency to 7.8.6 to clear GHSA-rfgr-cjwv-66j6.
+- Update the `semver` (7.8.6) and `tar` (8.2.3) dev dependencies via `npm audit fix` to clear GHSA-rfgr-cjwv-66j6, GHSA-4fq2-59rh-c7cw and GHSA-q375-c72j-q2hj.
 
 ## 1.1.0 — 2026-11-26
 

@@ -130,7 +130,7 @@ ShellRoot {
       type(f,data.text);verify(f.acceptableInput);keyClick(Qt.Key_Return)
       compare(writes("settings.save")[0].params.settings.dimAfter, data.tag==="zero"?0:data.tag==="bound"?3600:1000)
     }
-    function test_issue15_pendingRules_data() { return ["Rule name","Application pattern","Window title contains (optional)"].map(p=>({tag:p,placeholder:p})) }
+    function test_issue15_pendingRules_data() { return ["Rule name","e.g. *firefox* or org.mozilla.firefox","Window title contains (optional)"].map(p=>({tag:p,placeholder:p})) }
     function test_issue15_pendingRules(data) {
       editor.tab=1;wait(10);var f=field(data.placeholder);type(f,"Pending text")
       var next=editor.copy(backend.snapshot);next.rules[0].title="External change";next.revision="r2";backend.snapshot=next;wait(10)
@@ -360,6 +360,22 @@ ShellRoot {
       backend.controlService=service;service.connected=true;service.transport=transportFactory.createObject(service)
       select(d,1);verify(!d.enabled);service.reconnect();verify(d.enabled);compare(d.value,"test");compare(backend.snapshot.settings.defaultPreset,"test")
       backend.controlService=null
+    }
+    function test_cleanup_updateButtons() {
+      editor.tab=2
+      verify(button("Update MarchyBar")!==null)
+      compare(button("Update with Omarchy"),null)
+    }
+    function test_cleanup_appRules() {
+      editor.tab=1
+      compare(child(content(),x=>x.text==="CURRENT APP"),null)
+      button("+ Add rule").clicked()
+      compare(editor.editedRules.length,2)
+      compare(editor.editedRules[1].app,"*")
+    }
+    function test_cleanup_emptyRules() {
+      editor.ruleDraft=[];editor.ruleTextEdits=({});editor.rulesBaseline="[]";editor.tab=1;wait(10)
+      verify(child(content(),x=>x.text==="No app rules yet")!==null)
     }
   }
   Component { id:transportFactory; QtObject { property bool connected:true; function write(data) {} function flush() {} } }

@@ -13,7 +13,7 @@ Omarchy 4.6.3 has been reviewed against its source, but has not been run on a T2
 ## What you get
 
 - Six editable presets: Everyday, Focus, Media, Developer, Browser, and Classic.
-- A refreshed, theme-aware editor: a connection status pill, segmented tabs, card surfaces, a framed live Touch Bar preview, a widget inspector with per-type help, and one action bar for Undo, Redo, Reset, Try 20s, Save and Apply.
+- A refreshed, theme-aware editor: a connection status pill, segmented tabs, card surfaces, a framed live Touch Bar preview, a focused widget inspector, and one action bar for Undo, Redo, Reset, Try 20s, Save and Apply.
 - A refined Touch Bar look: hairline widget borders, pill slider tracks with a haloed knob, rounded meter bars, media progress and transport buttons, and an accented active workspace.
 - Live media transport and seeking, workspaces, battery, clock, CPU, memory, and focused-app information.
 - Continuous volume, display brightness, keyboard brightness, and Touch Bar brightness sliders.
@@ -71,6 +71,8 @@ The renderer and all user actions run as your desktop user. The helper authentic
 
 Select a preset to edit it. Changes stay in a draft until **Save**. **Apply** pins the saved preset; **Automatic** resumes app matching. Rules are evaluated from top to bottom, then the default preset is used. Editing the layout preserves the last app context so opening the editor doesn't change the layout under your cursor.
 
+In **App rules**, each rule reads as a sentence: a rule name, the layout it shows, the app pattern it matches, and an optional window-title filter. **+ Add rule** starts with the app pattern `*` (every app) and the Everyday layout, so you can replace the pattern with something like `*firefox*` or `org.mozilla.firefox`.
+
 Device brightness is shown as 0–100%; 0% turns the light off. Numeric settings are saved on Enter or when leaving the field, and live updates do not overwrite an edit.
 
 Choose a page and click a widget in the preview or list. Drag across the preview to reorder, or use the arrow buttons. Width is a relative share of the space remaining after minimum touch-target widths. A page that cannot fit either supported geometry is rejected before saving. Put additional controls on another page.
@@ -118,7 +120,7 @@ $XDG_RUNTIME_DIR/marchybar/control.sock
 
 Bundled presets are immutable package files; editing one creates a user override. Restoring removes that override. Preset files are written atomically. Invalid files remain on disk and are reported rather than silently overwritten. Changes made externally take effect when the backend restarts.
 
-Use **Device → Update MarchyBar** or `marchybar update` for repository updates. **Update with Omarchy** or `marchybar update --with-omarchy` updates and reloads MarchyBar, then runs the standard Omarchy system updater. This order finishes the plugin update before Omarchy can offer a reboot. Both use Omarchy's existing update commands and confirmations. The editor launches an independent terminal so shell restarts do not interrupt the workflow. Save any drafts before updating. The editor closes when you start; wait for updates to finish before editing again.
+Use **Device → Update MarchyBar** or `marchybar update` for repository updates. `marchybar update --with-omarchy` updates and reloads MarchyBar, then runs the standard Omarchy system updater. This order finishes the plugin update before Omarchy can offer a reboot. Both use Omarchy's existing update commands and confirmations. The editor launches an independent terminal so shell restarts do not interrupt the workflow. Save any drafts before updating. The editor closes when you start; wait for updates to finish before editing again.
 
 When the plugin revision changes, MarchyBar restarts the shell to load the new code. An enabled Touch Bar returns after the session unlocks; an intentionally disabled bar stays disabled. If the shell cannot restart, the updater reports the pending restart and the command to run after unlocking. A failed plugin update or restart stops the combined workflow. Omarchy may restart the shell again or offer a reboot. Updates run directly through `omarchy plugin update` still need a shell restart to replace MarchyBar's retained service.
 
