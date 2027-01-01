@@ -28,6 +28,7 @@ class InstallTest(unittest.TestCase):
         self.command('uname', 'echo "${KERNEL}"')
         self.command('git', f'''case "$*" in
   "rev-parse FETCH_HEAD") echo "$FETCHED" ;;
+  "rev-parse HEAD") echo "$CHECKED_OUT" ;;
   *checkout*) mkdir packaging; cp "$PAYLOAD" packaging/setup-helper ;;
 esac''')
         (self.root / 'bin/marchybar').write_text('echo "marchybar $*" >> "$LOG"\n')
@@ -37,7 +38,7 @@ esac''')
         file.write_text(f'#!/bin/bash\necho "{name} $*" >> "$LOG"\n{body}\n')
         file.chmod(0o755)
 
-    def install(self, *args, model='MacBookPro16,1', kernel='6.15.4-arch1-1-t2', fetched=SNAPSHOT, payload=None, installed=False):
+    def install(self, *args, model='MacBookPro16,1', kernel='6.15.4-arch1-1-t2', fetched=SNAPSHOT, checked_out=SNAPSHOT, payload=None, installed=False):
         (self.root / 'model').write_text(model + '\n')
         if installed:
             shutil.copy(ROOT / 'packaging/setup-helper', self.root / 'helper')
@@ -48,7 +49,7 @@ esac''')
         (self.root / 'bin/install.sh').write_text(script)
         result = subprocess.run(
             ['/bin/bash', str(self.root / 'bin/install.sh'), *args], capture_output=True, text=True, timeout=20,
-            env={'PATH': f'{self.root}/stubs:/usr/bin:/bin', 'LOG': str(self.log), 'KERNEL': kernel, 'FETCHED': fetched,
+            env={'PATH': f'{self.root}/stubs:/usr/bin:/bin', 'LOG': str(self.log), 'KERNEL': kernel, 'FETCHED': fetched, 'CHECKED_OUT': checked_out,
                  'TMPDIR': str(self.root / 'tmp'), 'PAYLOAD': str(payload or ROOT / 'packaging/setup-helper'), **self.env})
         self.assertEqual(list((self.root / 'tmp').iterdir()), [], 'the build folder is removed')
         return result, self.log.read_text().splitlines()
@@ -79,10 +80,12 @@ esac''')
         self.assertFalse([line for line in log if line.startswith(('makepkg', 'marchybar'))])
 
     def test_another_commit_is_refused(self):
-        result, log = self.install(fetched='0' * 40)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Nothing was installed', result.stderr)
-        self.refused(log)
+        for wrong in ['fetched', 'checked_out']:
+            with self.subTest(wrong):
+                result, log = self.install(**{wrong: '0' * 40})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn('Nothing was installed', result.stderr)
+                self.refused(log)
 
     def test_changed_helper_is_refused(self):
         changed = self.root / 'changed'

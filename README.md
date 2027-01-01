@@ -39,7 +39,7 @@ Setup opens a terminal, does the rest and turns the Touch Bar on. It asks for yo
 
 On a computer without a supported Touch Bar, setup only installs the packages the editor needs. An existing `tiny-dfr` or `touchbard` process must be stopped before MarchyBar can use the Touch Bar.
 
-The current release is **v1.2.0**. See [releases](https://github.com/thomasbrugman/MarchyBar/releases) for changes.
+You get the latest release, not work in progress: Omarchy installs from the `release` branch, which only moves when a tagged version has passed every check. See [releases](https://github.com/thomasbrugman/MarchyBar/releases) for changes.
 
 ### What setup does
 
@@ -152,9 +152,14 @@ marchybar uninstall-system
 omarchy plugin remove io.github.thomasbrugman.marchybar --yes
 ```
 
-After `uninstall-system` succeeds, the administrator may remove `marchybar-system` with the package manager. Keep the package installed until device cleanup succeeds.
+After `uninstall-system` succeeds, remove the system package with `sudo pacman -R marchybar-system`. Keep it installed until then.
 
-User presets are deliberately retained. Remove `~/.config/marchybar` separately only if you want to erase them.
+These stay behind, and you can delete them yourself:
+
+- `~/.config/marchybar`: your layouts, app rules and settings.
+- `~/.local/state/marchybar`: a backup of the last working configuration.
+- `~/.cache/marchybar`: the built renderer.
+- The packages that setup installed, because other programs may use them.
 
 ## Development
 

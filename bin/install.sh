@@ -25,6 +25,7 @@ build_system_package() (
   git fetch -q --depth 1 "$REPOSITORY" "$SNAPSHOT"
   [[ $(git rev-parse FETCH_HEAD) == "$SNAPSHOT" ]] || stop 'The download is not the expected MarchyBar version. Nothing was installed.'
   git -c core.hooksPath=/dev/null checkout -q --detach "$SNAPSHOT"
+  [[ $(git rev-parse HEAD) == "$SNAPSHOT" ]] || stop 'The download is not the expected MarchyBar version. Nothing was installed.'
   matches packaging/setup-helper || stop 'The system package does not match this version of MarchyBar. Nothing was installed.'
   cd packaging
   # Builds as you, checks every file against PKGBUILD, then asks before it installs.

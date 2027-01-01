@@ -12,6 +12,7 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 - Redraw the Touch Bar: larger text and icons, filled keys, plain readouts for the clock and battery, and the active workspace in the accent color. Widget sizes and touch targets are unchanged.
 - Give the Browser and Developer layouts icons, and shorten two Browser labels.
 - Saving a layout while trying it ends the trial.
+- Install and update from a `release` branch that only moves to a tagged version after every check has passed, including Omarchy's own plugin validator. Before, updates followed every commit on `main`.
 
 ## 1.2.0 — 2026-12-30
 

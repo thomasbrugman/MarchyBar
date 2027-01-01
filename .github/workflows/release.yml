@@ -1,36 +1,84 @@
 name: Release
+# `release` is the branch Omarchy installs and updates from. This workflow is the only
+# thing that moves it, only forward, and only to a tagged commit that passed every check.
 on:
   push:
     tags:
       - 'v*'
 permissions:
-  contents: write
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
 jobs:
-  release:
+  verify:
+    name: Verify release
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
-          cache: npm
-      - name: Install native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libdrm-dev libpango1.0-dev librsvg2-dev libudev-dev
-      - run: npm ci --ignore-scripts
-      - name: Verify version files agree
-        run: npm run version:check
-      - name: Verify tag matches the release version
+      - name: Check the tag, versions, changelog and history
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          version="$(npm run --silent version:show)"
-          if [ "$tag" != "$version" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match release version ${version}" >&2
-            exit 1
-          fi
+          git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*'
+          scripts/verify-release.sh "$GITHUB_REF_NAME"
+      - name: Install native build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config libcairo2-dev libdrm-dev libpango1.0-dev librsvg2-dev libudev-dev libegl1 libopengl0 jq
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm test
-      - run: python3 tests/broker_test.py
+      - run: python3 -m unittest discover -s tests -p '*_test.py'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PySide6==6.12.0
+      - run: python tests/qml/clipboard.py
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Get Omarchy's plugin validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: omacom/omarchy
+          ref: 470ba00c2fc246eaa5903863d9a81c48225687e1 # v4.6.3
+          path: .omarchy
+          sparse-checkout: bin
+          persist-credentials: false
+      - name: Validate the plugin the way Omarchy does
+        run: |
+          package=$(mktemp -d)
+          git archive HEAD | tar -x -C "$package"
+          .omarchy/bin/omarchy-plugin-validate "$package"
+  publish:
+    name: Publish release
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Move the release branch to the verified commit
+        # Without --force, so Git refuses anything but a step forward.
+        run: git push origin "$GITHUB_SHA:refs/heads/release"
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --title "MarchyBar ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+      - name: Explain how to get this snapshot verified
+        run: |
+          {
+            echo "## Ask the Omarchy marketplace to verify this snapshot"
+            echo
+            echo "The \`release\` branch is now at this commit, and stays there until the next release:"
+            echo
+            echo "    $GITHUB_SHA"
+            echo
+            echo "Follow \"Marketplace verification\" in CONTRIBUTING.md. Use the full commit, not the tag."
+          } >> "$GITHUB_STEP_SUMMARY"
