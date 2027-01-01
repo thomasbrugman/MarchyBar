@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { layout, MIN_WIDTH } from '../backend/scene.mjs';
-import { TYPES, CHANNELS, validateAction } from '../backend/model.mjs';
+import { TYPES, CHANNELS, DEFAULT_RULES, matches, validateAction } from '../backend/model.mjs';
 import { diagnose } from '../backend/hardware.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const catalog = vm.createContext({});
@@ -52,3 +52,14 @@ test('hand-edited durations stay selectable', () => {
   assert.equal(options.at(-1).label, 'Never');
 });
 test('diagnostics tell whether the system package is there', () => { assert.equal(typeof diagnose().helperPackage, 'boolean'); });
+test('a row for one app is found under a group that already matches it', () => {
+  const row = (app, more = {}) => ({ app, title: '', enabled: true, ...more }), under = (...rules) => catalog.coveredBy(rules, rules.length - 1);
+  const browsers = DEFAULT_RULES[0];
+  assert.equal(under(...DEFAULT_RULES, row('*firefox*')), 0);
+  assert.equal(under(row('*slack*'), browsers, row('firefox|brave')), 1);
+  assert.equal(under(browsers, row('firefox|slack')), -1);
+  assert.equal(under({ ...browsers, enabled: false }, row('firefox')), -1);
+  assert.equal(under({ ...browsers, title: 'Mail' }, row('firefox')), -1);
+  assert.equal(under(browsers, row('*')), -1);
+  for (const pattern of ['*firefox*', 'a.b', 'a?b', '*ZEN*| x ', 'c++', '*']) for (const app of ['firefox', 'axb', 'a.b', 'zen', 'x', 'c++']) assert.equal(catalog.matchesApp(pattern, app), matches(pattern, app), `${pattern} ${app}`);
+});

@@ -32,12 +32,24 @@ build_system_package() (
   makepkg --syncdeps --install
 )
 
+# So that `marchybar` works in a terminal. Leaves a file of your own alone.
+add_command() {
+  local link=$HOME/.local/bin/marchybar
+  if [[ -L $link && $(readlink -- "$link") == */bin/marchybar || ! -e $link && ! -L $link ]]; then
+    mkdir -p -- "${link%/*}"
+    ln -sfn -- "$ROOT/bin/marchybar" "$link"
+  else
+    echo "$link is not from MarchyBar, so setup left it alone."
+  fi
+}
+
 main() {
   (( $# == 0 )) || stop 'Usage: marchybar install'
   (( EUID != 0 )) || stop 'Run this as yourself, not as root. It asks for your password when needed.'
 
   step 'Checking the packages MarchyBar needs'
   omarchy pkg add "${PACKAGES[@]}"
+  add_command
 
   local model=''
   [[ ! -r $MODEL_FILE ]] || model=$(< "$MODEL_FILE")

@@ -4,6 +4,11 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 
 ## Unreleased
 
+- Show **Needs setup** and a **Set up** button everywhere while packages are missing. Before, the bar icon and the **Touch Bar** page said "Starting" and stayed there.
+- Open the setup page by itself the first time. Until setup is done, clicking the bar icon opens that page too.
+- Setup adds the `marchybar` command to `~/.local/bin`, so the commands in the README work in a terminal.
+- Choosing an app on the **Apps** page moves its row above a group that already matches it, such as **Web browsers**. Before, the group won and the new row did nothing.
+
 ## 1.3.0 — 2027-01-01
 
 - Rebuild the editor. You now edit the Touch Bar itself: click a widget to change it, drag it to move it, drag its edge to resize it. Three pages, **Layouts**, **Apps** and **Touch Bar**, replace the old tabs and the action bar. Key combinations are recorded by pressing them, apps and icons are picked from a list, and commands are typed as a command line instead of JSON.

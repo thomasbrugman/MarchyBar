@@ -12,7 +12,8 @@ Controls.ScrollView {
   readonly property var model: editor.model
   readonly property var hardware: model.hardware || ({})
   readonly property var settings: model.settings || ({})
-  readonly property string status: model.status || "starting"
+  readonly property string status: editor.status
+  readonly property bool missingPackages: Boolean(editor.service && editor.service.missingPackages)
   readonly property bool on: ["ready", "recovering", "locked"].includes(status)
   readonly property bool setUp: Boolean(hardware.supported && hardware.t2Kernel && hardware.broker)
   property string report: ""
@@ -64,8 +65,8 @@ Controls.ScrollView {
         }
         PrimaryButton {
           objectName: "setUp"
-          visible: Boolean(root.hardware.supported) && !root.setUp
-          enabled: Boolean(root.hardware.t2Kernel && root.editor.service)
+          visible: root.missingPackages || Boolean(root.hardware.supported) && !root.setUp
+          enabled: Boolean(root.editor.service && (root.missingPackages || root.hardware.t2Kernel))
           text: "Set up"; tooltipText: "Opens a terminal, does the remaining steps and asks for your password"
           onClicked: root.editor.service.setupSystem()
         }

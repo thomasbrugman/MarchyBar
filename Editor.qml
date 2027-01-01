@@ -20,6 +20,7 @@ Item {
   property var barWidgetRegistry: null
   property var service: shell ? shell.serviceFor("io.github.thomasbrugman.marchybar") : null
   readonly property var model: service ? service.snapshot : ({ presets: [], rules: [], settings: {}, data: {}, hardware: {} })
+  readonly property string status: service && service.status || model.status || "starting"
   readonly property string version: manifest && manifest.version || model.version || ""
   property bool opened: false
   readonly property var tabs: [{ id: "layouts", label: "Layouts", icon: Catalog.icons.layouts }, { id: "apps", label: "Apps", icon: Catalog.icons.apps }, { id: "device", label: "Touch Bar", icon: Catalog.icons.touchbar }]
@@ -63,11 +64,11 @@ Item {
   readonly property string customAppPattern: "__custom__"
 
   // ── Device ───────────────────────────────────────────────────────────────
-  readonly property bool deviceReady: model.status === "ready"
+  readonly property bool deviceReady: status === "ready"
   // The real panel when there is one, else the one this Mac model has.
   readonly property int previewWidth: deviceReady && model.geometry ? model.geometry.width
     : Catalog.panelWidth((model.hardware || {}).model) || ((model.settings || {}).previewWidth === 2008 ? 2008 : 2170)
-  readonly property bool needsAttention: ["setup-required", "wrong-kernel", "error"].includes(model.status)
+  readonly property bool needsAttention: ["setup-required", "wrong-kernel", "error"].includes(status)
   readonly property color statusColor: needsAttention ? Commons.Color.urgent : deviceReady ? Commons.Color.accent : Util.alpha(Commons.Color.foreground, 0.5)
 
   // ── Messages ─────────────────────────────────────────────────────────────
@@ -98,7 +99,7 @@ Item {
     var wanted = -1
     try { wanted = tabs.findIndex(t => t.id === JSON.parse(payload || "{}").page) } catch (e) {}
     if (wanted >= 0) tab = wanted
-    else if (!opened && model.status === "setup-required") tab = 2
+    else if (!opened && status === "setup-required") tab = 2
     opened = true; window.visible = true; presentTimer.restart()
     if (service) { service.editorOpen = true; service.heartbeat() }
     if (!draft && model.presets.length) load(model.activePreset || model.presets[0].id)
@@ -291,6 +292,9 @@ Item {
     var r = copy(editedRules); r[index].app = value
     var app = appCatalog.find(a => a.pattern === value)
     r[index].name = (app ? app.name : Catalog.appLabel({ app: value }, [])).slice(0, 80)
+    // Below a row that already matches this app, the new choice would do nothing.
+    var above = Catalog.coveredBy(r, index)
+    if (above >= 0) { r.splice(above, 0, r.splice(index, 1)[0]); notify("Moved above " + r[above + 1].name + ", so that it works") }
     setRules(r)
   }
   function saveRules() {
@@ -400,7 +404,7 @@ Item {
         Btn {
           objectName: "status"
           anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-          text: "    " + Catalog.status(root.model.status).text
+          text: "    " + Catalog.status(root.status).text
           tooltipText: root.model.reason || ""
           onClicked: if (root.commitFields()) root.tab = 2
           Rectangle { x: Style.space(11); anchors.verticalCenter: parent.verticalCenter; width: Style.space(8); height: width; radius: width / 2; color: root.statusColor }
@@ -408,7 +412,10 @@ Item {
       }
 
       Rectangle {
-        visible: root.problem !== "" && root.problem !== root.dismissedProblem
+        // The Touch Bar page has its own Set up button.
+        readonly property bool packages: Boolean(root.service && root.service.missingPackages)
+        objectName: "problem"
+        visible: root.problem !== "" && (packages ? root.tab !== 2 : root.problem !== root.dismissedProblem)
         Layout.fillWidth: true
         implicitHeight: problemRow.implicitHeight + Style.space(14)
         radius: Style.cornerRadius
@@ -421,7 +428,7 @@ Item {
           Glyph { text: Catalog.icons.alert; color: Commons.Color.urgent }
           Txt { Layout.fillWidth: true; text: root.problem; wrapMode: Text.WordWrap; maximumLineCount: 3 }
           Btn { objectName: "installPackages"; visible: Boolean(root.service && root.service.missingPackages); text: "Set up"; bordered: true; onClicked: root.service.setupSystem() }
-          Btn { iconText: Catalog.icons.close; tooltipText: "Dismiss"; onClicked: root.dismissedProblem = root.problem }
+          Btn { objectName: "dismissProblem"; visible: !(root.service && root.service.missingPackages); iconText: Catalog.icons.close; tooltipText: "Dismiss"; onClicked: root.dismissedProblem = root.problem }
         }
       }
 

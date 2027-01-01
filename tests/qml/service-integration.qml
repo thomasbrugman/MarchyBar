@@ -4,11 +4,12 @@ import Quickshell
 ShellRoot {
   id: suite
   property int phase: 0
+  property var summoned: []
   Service {
     id: service
     manifest: ({id: "io.github.thomasbrugman.marchybar"})
     // Match 4.0.3's public API: no private lock service or source directory.
-    shell: QtObject { function firstPartyServiceFor(id) { return null } }
+    shell: QtObject { function firstPartyServiceFor(id) { return null } function summon(id, payload) { suite.summoned.push(payload) } }
     Component.onCompleted: lockService.probeCommand = ["sh", "-c", "printf false"]
   }
   function verify(value, message) {
@@ -32,10 +33,18 @@ ShellRoot {
           verify(service.lockService.locked && !service.lockService.known, "Empty response unlocked the device")
           service.lockService.acceptResult(0, "false")
           verify(!service.lockService.locked, "Valid response did not recover")
+          verify(service.status === "starting", "Starting was not reported")
+          service.readBuildOutput("Missing packages. Run setup to install them.")
+          service.request("preview.close", {})
+          service.readBuildOutput("Preparing MarchyBar's renderer…")
+          verify(service.status === "setup-required", "Missing packages did not ask for setup")
           service.lockService.probeCommand = ["sh", "-c", "sleep 3; printf false"]
           suite.phase = 1
         } else if (suite.phase === 1 && !service.lockService.known) {
           verify(service.lockService.locked, "Stale query did not fail closed")
+          verify(JSON.stringify(suite.summoned) === '["{\\"page\\":\\"device\\"}"]', "Setup did not open once: " + JSON.stringify(suite.summoned))
+          service.readBuildOutput("added 1 package")
+          verify(service.status === "starting", "Installed packages still ask for setup")
           console.log("MARCHYBAR_QML_ALL_PASSED: service startup, public manifest, lock IPC and stale-state safety")
           Qt.quit()
         }
