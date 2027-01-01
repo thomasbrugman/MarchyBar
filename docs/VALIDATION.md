@@ -2,6 +2,13 @@
 
 Snapshot: 29 December 2026. This is a working first implementation, not a claim that eight physical machines were tested.
 
+## Signed system package — 1 January 2027
+
+- **Reproducible build.** `scripts/build-system-package.sh` gave the same file in repeated runs, also with one CPU and another umask. Checks build it again on every change.
+- **Real package manager.** `pacman -U` installed the package in an Arch container without network, with dependency checks off. `pacman -Qkk` found no altered files, and the installed helper passed its own integrity check, then refused the container because it is not a T2 Mac.
+- **Signature check.** The `gh attestation verify` options that setup uses were run, logged out, on a package that another project's workflow had signed the same way. They accepted it, and refused it for another repository, workflow or tag, and after a change to the file.
+- **Not tested.** Signing MarchyBar's own package, which first happens on the next release, and downloading and installing it on a real Omarchy computer. If signing or the check fails in the release workflow, `release` does not move.
+
 ## Editor rebuild — 1 January 2027
 
 - **Run in the Omarchy 4.6.3 shell.** The plugin was loaded by Omarchy's own shell (Quickshell 0.3.2, Qt 6.12.1, software rendering) in a headless Sway session, with `hyprctl` stubbed. The editor, bar panel, menus, dialogs, drag to reorder, key recording, saving and trying were used with a virtual mouse and keyboard, in a dark and a light theme, with square and round corners, and at 980×680. "Touch Bar on" and the setup steps were shown by faking the hardware report.
