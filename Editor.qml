@@ -1,12 +1,16 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
-import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtQuick.Layouts
 import Quickshell
-import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
+import "editor"
+import "editor/Catalog.js" as Catalog
 
+// The editor window and everything it knows. The pages in editor/ only show this
+// state and call these functions.
 Item {
   id: root
   property var shell: null
@@ -15,9 +19,15 @@ Item {
   property var pluginRegistry: null
   property var barWidgetRegistry: null
   property var service: shell ? shell.serviceFor("io.github.thomasbrugman.marchybar") : null
-  readonly property var model: service ? service.snapshot : ({presets: [], rules: [], settings: {}, data: {}, hardware: {}})
+  readonly property var model: service ? service.snapshot : ({ presets: [], rules: [], settings: {}, data: {}, hardware: {} })
+  readonly property string version: manifest && manifest.version || model.version || ""
   property bool opened: false
+  readonly property var tabs: [{ id: "layouts", label: "Layouts", icon: Catalog.icons.layouts }, { id: "apps", label: "Apps", icon: Catalog.icons.apps }, { id: "device", label: "Touch Bar", icon: Catalog.icons.touchbar }]
   property int tab: 0
+  // The scene, for tests/qml.
+  readonly property Item view: window.contentItem
+
+  // ── Draft layout ─────────────────────────────────────────────────────────
   property var draft: null
   property string savedDraft: ""
   property string editRevision: ""
@@ -28,13 +38,19 @@ Item {
   property int widgetIndex: 0
   property var history: []
   property var future: []
-  readonly property alias brightnessEditor: brightnessField
-  readonly property alias widgetTypeSelector: addType
-  property var boxes: []
-  readonly property string previewContext: draft ? draftGeneration + ":" + pageIndex + ":" + previewWidth + ":" + JSON.stringify(draft) : ""
-  property int previewGeneration: 0
-  property int previewWidth: 2170
-  property string previewError: ""
+  property bool gestureActive: false
+  property var gestureStart: null
+  property bool recordingKeys: false
+  readonly property bool dirty: Boolean(draft && (pendingFields.length > 0 || JSON.stringify(draft) !== savedDraft))
+  readonly property var page: draft && draft.pages[pageIndex] ? draft.pages[pageIndex] : null
+  readonly property var widget: page && page.widgets[widgetIndex] ? page.widgets[widgetIndex] : null
+  readonly property var saved: draft ? (model.presets || []).find(p => p.id === draft.id) || null : null
+  readonly property bool draftBundled: Boolean(saved && saved.bundled)
+  readonly property bool draftCustomized: Boolean(saved && saved.customized)
+  readonly property var presetOptions: (model.presets || []).map(p => ({ value: p.id, label: p.name }))
+  readonly property var pageOptions: draft ? draft.pages.map(p => ({ value: p.id, label: p.name })) : []
+
+  // ── App rules ────────────────────────────────────────────────────────────
   property var ruleDraft: []
   property string rulesBaseline: "[]"
   property string rulesRevision: ""
@@ -42,149 +58,52 @@ Item {
   property bool savingRules: false
   property var ruleTextEdits: ({})
   readonly property var editedRules: ruleDraft.map(r => Object.assign({}, r, ruleTextEdits[r.id] || {}))
+  readonly property bool rulesDirty: JSON.stringify(editedRules) !== rulesBaseline
+  property var appCatalog: []
+  readonly property string customAppPattern: "__custom__"
+
+  // ── Device ───────────────────────────────────────────────────────────────
+  readonly property bool deviceReady: model.status === "ready"
+  // The real panel when there is one, else the one this Mac model has.
+  readonly property int previewWidth: deviceReady && model.geometry ? model.geometry.width
+    : Catalog.panelWidth((model.hardware || {}).model) || ((model.settings || {}).previewWidth === 2008 ? 2008 : 2170)
+  readonly property bool needsAttention: ["setup-required", "wrong-kernel", "error"].includes(model.status)
+  readonly property color statusColor: needsAttention ? Commons.Color.urgent : deviceReady ? Commons.Color.accent : Util.alpha(Commons.Color.foreground, 0.5)
+
+  // ── Messages ─────────────────────────────────────────────────────────────
   property string notice: ""
+  property bool noticeUrgent: false
   property var confirmAction: null
   property string confirmTitle: ""
   property string confirmText: ""
+  property string confirmLabel: "Confirm"
   property bool promptVisible: false
   property string promptTitle: ""
   property string promptValue: ""
+  property string promptLabel: "Create"
   property var promptAction: null
   property bool exporting: false
-  property var appCatalog: []
-  readonly property string customAppPattern: "__custom__"
-  property string confirmLabel: "Confirm"
   readonly property bool modalActive: Boolean(confirmAction) || promptVisible
   property var previousFocus: null
-  readonly property bool dirty: draft && (pendingFields.length > 0 || JSON.stringify(draft) !== savedDraft)
-  readonly property bool rulesDirty: JSON.stringify(editedRules) !== rulesBaseline
-  readonly property var page: draft && draft.pages[pageIndex] ? draft.pages[pageIndex] : null
-  readonly property var widget: page && page.widgets[widgetIndex] ? page.widgets[widgetIndex] : null
-  readonly property var presetOptions: (model.presets || []).map(p => ({value:p.id, label:p.name}))
-  readonly property var pageOptions: draft ? draft.pages.map(p => ({value:p.id,label:p.name})) : []
-  readonly property bool draftBundled: Boolean(draft && (model.presets || []).some(p => p.id === draft.id && p.bundled))
-  readonly property color surface: Qt.tint(Color.background, Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.05))
-  readonly property color hairline: Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.13)
-  readonly property color accentSoft: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.16)
-  readonly property color accentLine: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.5)
-  readonly property color urgentSoft: Qt.rgba(Color.urgent.r, Color.urgent.g, Color.urgent.b, 0.16)
-  readonly property color urgentLine: Qt.rgba(Color.urgent.r, Color.urgent.g, Color.urgent.b, 0.5)
-  readonly property bool statusOk: root.model.status === "ready"
-  readonly property bool statusWarn: root.model.status === "error" || root.model.status === "wrong-kernel"
-  readonly property bool statusSetup: root.model.status === "setup-required"
-  readonly property color statusColor: statusOk || statusSetup ? Color.accent : (statusWarn ? Color.urgent : Color.muted)
-  readonly property color statusFill: statusOk || statusSetup ? accentSoft : (statusWarn ? urgentSoft : surface)
-  readonly property color statusBorder: statusOk || statusSetup ? accentLine : (statusWarn ? urgentLine : hairline)
-  readonly property string statusText: statusOk ? "Touch Bar connected" : statusSetup ? "Touch Bar not set up" : (({starting:"Starting…", "preview-only":"Preview mode", preview:"Preview mode", available:"Preview mode", "wrong-kernel":"Wrong kernel", disabled:"Touch Bar disabled", recovering:"Reconnecting…", error:"Needs attention", locked:"Desktop locked"})[root.model.status] || root.model.hardware.kernelNote || "Starting…")
-  readonly property string alertMessage: (root.service && root.service.error) || root.model.error || root.notice || ""
-  readonly property bool alertUrgent: Boolean((root.service && root.service.error) || root.model.error)
-  // A SettingNumber being edited owns Escape, so the window shortcut must stand
-  // down; this also works on Qt versions where ShortcutOverride arrives late.
-  readonly property bool editingSetting: brightnessField.editing || dimAfterField.editing || offAfterField.editing
+  readonly property string problem: (service && service.error) || model.error || ""
+  property string dismissedProblem: ""
 
-  component Label: Text {
-    textFormat: Text.PlainText
-    color: Color.foreground
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    wrapMode: Text.WordWrap
-  }
-  component Hint: Label { color: Color.muted; font.pixelSize: Style.font.bodySmall }
-  component Button: Ui.Button { focusable: true }
-  component Dropdown: Ui.Dropdown {
-    id: dropdown
-    property string modelValue: ""
-    function syncValue() { value = Qt.binding(() => dropdown.modelValue) }
-    // A rejected selection may leave modelValue unchanged, so explicitly resync.
-    onChanged: Qt.callLater(syncValue)
-    // The host control assigns value before emitting changed, removing a plain binding.
-    Binding { target: dropdown; property: "value"; value: dropdown.modelValue; restoreMode: Binding.RestoreNone }
-  }
-  component DraftField: KeyboardField {
-    id: field
-    property var applyValue
-    property bool pendingEdit: false
-    function clearEdit() { pendingEdit = false; root.pendingFields = root.pendingFields.filter(f => f !== field) }
-    function commitEdit() {
-      if (!pendingEdit) return true
-      if (!acceptableInput) { root.notice = "Complete the highlighted field before saving"; forceActiveFocus(); return false }
-      try { applyValue(text) } catch (e) { root.notice = String(e); forceActiveFocus(); return false }
-      clearEdit(); return true
-    }
-    onKeyboardEdited: { if (!pendingEdit) { pendingEdit = true; root.pendingFields = root.pendingFields.concat([field]) } }
-    onEditingFinished: commitEdit()
-    Component.onDestruction: clearEdit()
-  }
-  component Card: Rectangle {
-    id: card
-    property real padding: 12
-    property real spacing: 10
-    default property alias content: contentLayout.data
-    color: root.surface
-    border.color: root.hairline
-    border.width: 1
-    radius: Style.cornerRadius
-    implicitWidth: contentLayout.implicitWidth + padding * 2
-    implicitHeight: contentLayout.implicitHeight + padding * 2
-    ColumnLayout { id: contentLayout; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: card.padding; spacing: card.spacing }
-  }
   function copy(v) { return JSON.parse(JSON.stringify(v)) }
-  function widgetGlyph(type) {
-    return ({button:"▭", slider:"◐", media:"▶", workspaces:"▦", clock:"◷", battery:"▮", cpu:"◈", memory:"▤", app:"▣", spacer:"⋯"})[type] || "•"
-  }
-  function widgetTypeName(type) {
-    return ({button:"Button", slider:"Slider", media:"Media controls", workspaces:"Workspaces", clock:"Clock", battery:"Battery", cpu:"CPU", memory:"Memory", app:"Focused app", spacer:"Spacer"})[type] || String(type || "")
-  }
-  function actionTypeName(type) {
-    return ({key:"Press a key", media:"Media control", workspace:"Switch workspace", launch:"Open an app", command:"Run a command (advanced)", preset:"Switch preset", page:"Switch page"})[type] || String(type || "")
-  }
-  function modelName(model) {
-    return ({
-      "MacBookPro15,1": "MacBook Pro (15-inch, 2018)",
-      "MacBookPro15,2": "MacBook Pro (13-inch, 2018)",
-      "MacBookPro15,3": "MacBook Pro (15-inch, 2019)",
-      "MacBookPro15,4": "MacBook Pro (13-inch, 2019)",
-      "MacBookPro16,1": "MacBook Pro (16-inch, 2019)",
-      "MacBookPro16,2": "MacBook Pro (13-inch, 2020, four ports)",
-      "MacBookPro16,3": "MacBook Pro (13-inch, 2020, two ports)",
-      "MacBookPro16,4": "MacBook Pro (16-inch, 2019, 5600M)"
-    })[model] || model || ""
-  }
   function call(method, params, callback, revision) { if (service) service.request(method, params, callback, revision) }
-  function refreshApps() {
-    if (!service) return
-    service.request("apps.list", {}, function(ok, data) {
-      if (ok && data && Array.isArray(data.apps)) root.appCatalog = data.apps
-    })
-  }
-  function appPatternLabel(pattern) {
-    var text = String(pattern || "")
-    if (!text || text === "*") return "Any app"
-    if (text.indexOf("|") >= 0) return "Several apps"
-    var clean = text.replace(/^\*+/, "").replace(/\*+$/, "")
-    return clean || text
-  }
-  function appOptions(current) {
-    var list = [], seen = ({})
-    for (var i = 0; i < (root.appCatalog || []).length; i++) {
-      var app = root.appCatalog[i]
-      if (!app || !app.pattern) continue
-      var key = String(app.pattern).toLowerCase()
-      if (seen[key]) continue
-      seen[key] = true
-      list.push({ value: app.pattern, label: app.name || app.pattern })
-    }
-    if (current && !seen[String(current).toLowerCase()]) list.unshift({ value: current, label: root.appPatternLabel(current) })
-    list.push({ value: "*", label: "Any app" })
-    list.push({ value: root.customAppPattern, label: "Custom pattern…" })
-    return list
-  }
+  function notify(text, urgent) { notice = text; noticeUrgent = Boolean(urgent); noticeTimer.restart() }
+  function presetName(id) { var p = (model.presets || []).find(p => p.id === id); return p ? p.name : id || "" }
+
+  // ── Window ───────────────────────────────────────────────────────────────
   function open(payload) {
+    var wanted = -1
+    try { wanted = tabs.findIndex(t => t.id === JSON.parse(payload || "{}").page) } catch (e) {}
+    if (wanted >= 0) tab = wanted
+    else if (!opened && model.status === "setup-required") tab = 2
     opened = true; window.visible = true; presentTimer.restart()
     if (service) { service.editorOpen = true; service.heartbeat() }
     if (!draft && model.presets.length) load(model.activePreset || model.presets[0].id)
     if (!rulesDirty) loadRules()
-    if (model.settings && [2008, 2170].includes(model.settings.previewWidth)) previewWidth = model.settings.previewWidth
+    previewTimer.restart()
     refreshApps()
   }
   function close() {
@@ -196,91 +115,217 @@ Item {
     })
   }
   function guard(action) {
-    if (dirty || rulesDirty) confirm("Discard unsaved changes?", "Your saved presets and app rules will stay as they are.", function() { root.clearFields(); root.draftGeneration++; root.draft = null; root.savedDraft = ""; root.loadRules(); action() }, "Discard changes")
+    if (dirty || rulesDirty) confirm("Discard your changes?", "You have changes that are not saved.", function() { root.clearFields(); root.draftGeneration++; root.draft = null; root.savedDraft = ""; root.loadRules(); action() }, "Discard")
     else action()
   }
-  function updateSystem(withOmarchy) {
-    guard(function() {
-      root.confirm("Update " + (withOmarchy ? "MarchyBar and Omarchy?" : "MarchyBar?"),
-        "Updates run in a terminal and may restart the shell, closing this editor. Saved presets and the Touch Bar enabled setting are preserved.",
-        function() { root.close(); root.service.updateSystem(withOmarchy) }, "Update")
-    })
+  function rememberFocus() { if (!modalActive) { var w = window.contentItem.Window.window; previousFocus = w ? w.activeFocusItem : null } }
+  function confirm(title, text, action, acceptText) { rememberFocus(); confirmTitle = title; confirmText = text; confirmAction = action; confirmLabel = acceptText || "Confirm" }
+  function prompt(title, value, action, acceptText) { rememberFocus(); promptTitle = title; promptValue = value; promptAction = action; promptLabel = acceptText || "Create"; promptVisible = true; Qt.callLater(() => { promptField.forceActiveFocus(); promptField.selectAll() }) }
+  function dismissModal() { confirmAction = null; promptVisible = false }
+  function acceptModal() {
+    var action
+    if (promptVisible) { if (!promptValue.trim()) return; action = promptAction; var value = promptValue.trim(); promptVisible = false; action(value) }
+    else { action = confirmAction; confirmAction = null; action() }
   }
-  function confirm(title, text, action, acceptText) { if (!modalActive) previousFocus = window.contentItem.Window.window ? window.contentItem.Window.window.activeFocusItem : null; confirmTitle = title; confirmText = text; confirmAction = action; confirmLabel = acceptText || "Confirm" }
-  function prompt(title, value, action) { if (!modalActive) previousFocus = window.contentItem.Window.window ? window.contentItem.Window.window.activeFocusItem : null; promptTitle = title; promptValue = value; promptAction = action; promptVisible = true; Qt.callLater(() => promptField.forceActiveFocus()) }
+  function goBack() { if (modalActive) dismissModal(); else close() }
+  function saveCurrent() { if (tab === 0) save(); else if (tab === 1) saveRules() }
+
+  // ── Editing ──────────────────────────────────────────────────────────────
   function clearFields() { for (var field of pendingFields.slice()) field.clearEdit() }
   function commitFields() {
     for (var field of pendingFields.slice()) if (!field.commitEdit()) return false
     return true
   }
-  function selectWidget(index) { if (!commitFields()) return false; widgetIndex = index; return true }
-  function selectPage(index) { if (!commitFields()) return false; pageIndex = index; widgetIndex = 0; return true }
   function load(id) {
     var p = model.presets.find(p => p.id === id)
     if (!p) return
-    clearFields(); draftGeneration++
-    draft = copy(p); delete draft.bundled; delete draft.customized
-    savedDraft = JSON.stringify(draft); editRevision = model.revision || ""
-    pageIndex = 0; widgetIndex = 0; history = []; future = []; previewError = ""; previewTimer.restart()
+    clearFields(); draftGeneration++; gestureActive = false
+    var next = copy(p); delete next.bundled; delete next.customized
+    pageIndex = 0; widgetIndex = 0; history = []; future = []
+    draft = next; savedDraft = JSON.stringify(next); editRevision = model.revision || ""
   }
+  function reload() { clearFields(); load(draft.id) }
   function mutate(fn) {
     if (!draft) return
     var d = copy(draft)
     fn(d)
-    var stack = history.slice(-49); stack.push(copy(draft)); history = stack; future = []; draft = d
-    previewTimer.restart()
+    history = history.slice(-49).concat([copy(draft)]); future = []; draft = d
   }
-  function changeWidget(key, value) { if (widget && JSON.stringify(widget[key]) !== JSON.stringify(value)) mutate(d => { d.pages[pageIndex].widgets[widgetIndex][key] = value }) }
+  function step(from, to) {
+    if (!commitFields() || !from.length) return null
+    var next = from[from.length - 1]
+    pageIndex = Math.min(pageIndex, next.pages.length - 1)
+    widgetIndex = Math.min(widgetIndex, next.pages[pageIndex].widgets.length - 1)
+    return next
+  }
+  function undo() { if (!commitFields()) return; var next = step(history); if (!next) return; future = future.concat([copy(draft)]); history = history.slice(0, -1); draft = next }
+  function redo() { if (!commitFields()) return; var next = step(future); if (!next) return; history = history.concat([copy(draft)]); future = future.slice(0, -1); draft = next }
+  // A drag changes the draft many times and is one step to undo.
+  function beginGesture() { if (!draft || !commitFields()) return false; gestureActive = true; gestureStart = copy(draft); return true }
+  function gestureWidget(key, value) {
+    if (!gestureActive || !widget || widget[key] === value) return
+    var d = copy(draft); d.pages[pageIndex].widgets[widgetIndex][key] = value; draft = d
+  }
+  function endGesture() {
+    if (!gestureActive) return
+    gestureActive = false
+    if (JSON.stringify(gestureStart) !== JSON.stringify(draft)) { history = history.slice(-49).concat([gestureStart]); future = [] }
+    gestureStart = null
+  }
+
+  function selectWidget(index) { if (!commitFields()) return false; widgetIndex = index; return true }
+  function selectPage(index) { if (index < 0 || !commitFields()) return false; widgetIndex = 0; pageIndex = index; return true }
+  function changeWidget(key, value) {
+    if (!widget || JSON.stringify(widget[key]) === JSON.stringify(value)) return
+    mutate(d => { var w = d.pages[pageIndex].widgets[widgetIndex]; if (value === undefined) delete w[key]; else w[key] = value })
+  }
+  function setChannel(channel) { if (widget && widget.channel !== channel && commitFields()) mutate(d => { var w = d.pages[pageIndex].widgets[widgetIndex]; w.channel = channel; w.label = Catalog.channels[channel].name }) }
   function moveWidget(from, to) {
     if (!page || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= page.widgets.length || to < 0 || to >= page.widgets.length || from === to) return
     if (!commitFields()) return
-    mutate(d => { var w = d.pages[pageIndex].widgets.splice(from,1)[0]; d.pages[pageIndex].widgets.splice(to,0,w) }); widgetIndex = to
+    mutate(d => { var list = d.pages[pageIndex].widgets; list.splice(to, 0, list.splice(from, 1)[0]) }); widgetIndex = to
   }
-  function undo() { if (!commitFields() || !history.length) return; var h = history.slice(); var f = future.slice(); f.push(copy(draft)); draft = h.pop(); history = h; future = f; pageIndex = Math.min(pageIndex,draft.pages.length-1); widgetIndex = 0; previewTimer.restart() }
-  function redo() { if (!commitFields() || !future.length) return; var f = future.slice(); var h = history.slice(); h.push(copy(draft)); draft = f.pop(); future = f; history = h; pageIndex = Math.min(pageIndex,draft.pages.length-1); widgetIndex = 0; previewTimer.restart() }
-  function save() {
-    if (modalActive || saving || !draft) return
-    if (!commitFields()) return
-    var submitted = copy(draft), generation = draftGeneration
-    saving = true
-    call("preset.save", {preset:submitted}, function(ok, data) {
-      root.saving = false
-      if (ok && generation === root.draftGeneration) { root.savedDraft = JSON.stringify(submitted); root.editRevision = root.model.revision; root.notice = "Preset saved" }
-    }, editRevision)
-  }
-  function preview() {
-    if (!opened || !draft || !page) return
-    var context = previewContext, generation = previewGeneration
-    call("preview", {preset:draft,page:page.id,width:previewWidth}, function(ok,data) {
-      if (context !== root.previewContext || generation !== root.previewGeneration || !root.opened) return
-      if (ok) { root.boxes = data.boxes; root.previewError = "" } else root.previewError = data
-    })
+  function insertWidget(w) {
+    if (page.widgets.length >= 24) { notify("A page holds up to 24 widgets", true); return }
+    // The id tells widgets apart; two can be added within a millisecond.
+    var id = "widget-" + Date.now(), n = 1
+    while (page.widgets.some(o => o.id === id)) id = "widget-" + Date.now() + "-" + n++
+    w.id = id
+    if (Catalog.layout(page.widgets.concat([w]), previewWidth).missing > 0) { notify("There is no room for that here. Remove a widget or add a page.", true); return }
+    var at = widgetIndex + 1
+    mutate(d => d.pages[pageIndex].widgets.splice(at, 0, w)); widgetIndex = at
   }
   function addWidget(type) {
-    if (!commitFields()) return
-    var w = {id:"widget-"+Date.now(),type:type,label:type[0].toUpperCase()+type.slice(1),weight:["slider","media","workspaces"].includes(type)?2:1}
-    if (type === "button") w.action = {type:"key",key:"Return",modifiers:[]}
+    if (!page || !commitFields()) return
+    var w = { id: "", type: type, label: Catalog.widgets[type] ? Catalog.widgets[type].name : type, weight: ["slider", "media", "workspaces"].includes(type) ? 2 : 1 }
+    if (type === "button") w.action = defaultAction("key")
     if (type === "slider") { w.channel = "volume"; w.label = "Volume" }
-    mutate(d => d.pages[pageIndex].widgets.push(w)); widgetIndex = page.widgets.length-1
+    insertWidget(w)
   }
+  function duplicateWidget() { if (widget && commitFields()) insertWidget(copy(widget)) }
+  function removeWidget() {
+    if (!page || page.widgets.length < 2) return
+    clearFields()
+    var at = widgetIndex
+    widgetIndex = Math.max(0, at - 1)
+    mutate(d => d.pages[pageIndex].widgets.splice(at, 1))
+  }
+  function defaultAction(type) {
+    var app = appCatalog.find(a => /firefox|chrom|nautilus|files/i.test(a.id)) || appCatalog[0]
+    return ({
+      key: { type: "key", key: "Return", modifiers: [] }, media: { type: "media", command: "play-pause" }, workspace: { type: "workspace", workspace: 1 },
+      launch: { type: "launch", desktop: app ? app.id + ".desktop" : "org.gnome.Nautilus.desktop" },
+      command: { type: "command", argv: ["omarchy", "launch", "terminal"], detached: true },
+      preset: { type: "preset", preset: "everyday" }, page: { type: "page", page: draft.defaultPage }
+    })[type]
+  }
+
+  // ── Pages ────────────────────────────────────────────────────────────────
+  function addPage() {
+    if (!commitFields()) return
+    prompt("Name the new page", "More", name => {
+      root.mutate(d => d.pages.push({ id: "page-" + Date.now(), name: name.slice(0, 60), widgets: [{ id: "clock", type: "clock", label: "Clock", weight: 1 }] }))
+      root.widgetIndex = 0; root.pageIndex = root.draft.pages.length - 1
+    })
+  }
+  function renamePage() { prompt("Rename page", page.name, name => root.mutate(d => { d.pages[root.pageIndex].name = name.slice(0, 60) }), "Rename") }
+  function setFirstPage() { mutate(d => { d.defaultPage = d.pages[pageIndex].id }) }
+  function toggleFnPage() { mutate(d => { var id = d.pages[pageIndex].id; d.fnPage = d.fnPage === id ? null : id }) }
+  function removePage() {
+    if (!commitFields()) return
+    var id = page.id, links = draft.pages.some(p => p.id !== id && p.widgets.some(w => [w.action, w.holdAction].some(a => a && a.type === "page" && a.page === id)))
+    confirm("Remove the page " + page.name + "?", links ? "Buttons that open this page will open the first page instead." : "You can undo this until you save.", () => {
+      var at = root.pageIndex
+      root.widgetIndex = 0; root.pageIndex = 0
+      root.mutate(d => {
+        d.pages.splice(at, 1)
+        if (d.defaultPage === id) d.defaultPage = d.pages[0].id
+        if (d.fnPage === id) d.fnPage = null
+        for (var p of d.pages) for (var w of p.widgets) for (var a of [w.action, w.holdAction]) if (a && a.type === "page" && a.page === id) a.page = d.defaultPage
+      })
+    }, "Remove")
+  }
+
+  // ── Layouts ──────────────────────────────────────────────────────────────
+  function save() {
+    if (modalActive || saving || !draft || !commitFields() || !dirty) return
+    var submitted = copy(draft), generation = draftGeneration
+    saving = true
+    call("preset.save", { preset: submitted }, function(ok, data) {
+      root.saving = false
+      if (ok && generation === root.draftGeneration) { root.savedDraft = JSON.stringify(submitted); root.editRevision = root.model.revision; root.notify("Saved") }
+    }, editRevision)
+  }
+  function createLayout() { guard(() => root.prompt("Name the new layout", "My layout", name => root.call("preset.create", { name: name.slice(0, 80) }, (ok, p) => { if (ok) root.load(p.id) }))) }
+  function duplicateLayout() {
+    var from = draft.id, name = draft.name
+    guard(() => root.prompt("Name the copy", name + " copy", value => root.call("preset.create", { name: value.slice(0, 80), from: from }, (ok, p) => { if (ok) root.load(p.id) })))
+  }
+  function importLayout() { guard(() => { root.exporting = false; fileDialog.open() }) }
+  function exportLayout() { if (dirty) { notify("Save your changes first, then export", true); return } exporting = true; fileDialog.open() }
+  function resetLayout() {
+    var id = draft.id, bundled = draftBundled, revision = editRevision
+    confirm(bundled ? "Restore the original " + presetName(id) + "?" : "Delete " + presetName(id) + "?",
+      bundled ? "Your edits to this layout will be removed." : "Apps that use it will show Everyday instead.",
+      () => root.call(bundled ? "preset.restore" : "preset.delete", { id: id, replacement: "everyday" }, ok => { if (ok) { root.clearFields(); root.load(bundled ? id : "everyday") } }, revision),
+      bundled ? "Restore" : "Delete")
+  }
+  function useLayout(id) { call("preset.apply", { id: id }, ok => { if (ok) root.notify(root.presetName(id) + " now shows in every app") }) }
+  function setFollowing(on) { if (on) call("automatic", {}); else if (model.activePreset) useLayout(model.activePreset) }
+  function toggleTrial() {
+    if (model.trialEnds) { call("revert", {}); return }
+    if (commitFields()) call("try", { preset: draft, page: page.id }, ok => { if (ok) root.notify("On your Touch Bar for 20 seconds") })
+  }
+  function preview() { if (opened && draft && page) call("preview", { preset: draft, page: page.id, width: previewWidth }) }
+
+  // ── App rules ────────────────────────────────────────────────────────────
   function loadRules() { rulesGeneration++; ruleTextEdits = ({}); ruleDraft = copy(model.rules || []); rulesBaseline = JSON.stringify(ruleDraft); rulesRevision = model.revision || "" }
+  function setRules(next) { ruleTextEdits = ({}); ruleDraft = next }
   function editRuleText(id, key, value) { var edits = copy(ruleTextEdits); if (!edits[id]) edits[id] = {}; edits[id][key] = value; ruleTextEdits = edits }
-  function editRule(index, key, value) { var r = copy(editedRules); r[index][key] = value; ruleTextEdits = ({}); ruleDraft = r }
-  function moveRule(index, delta) { var r=copy(editedRules), to=index+delta; if(to<0||to>=r.length)return; r.splice(to,0,r.splice(index,1)[0]);ruleTextEdits=({});ruleDraft=r }
+  function editRule(index, key, value) { var r = copy(editedRules); r[index][key] = value; setRules(r) }
+  function moveRule(index, delta) { var r = copy(editedRules), to = index + delta; if (to < 0 || to >= r.length) return; r.splice(to, 0, r.splice(index, 1)[0]); setRules(r) }
+  function removeRule(index) { var r = copy(editedRules); r.splice(index, 1); setRules(r) }
+  function addRule() { setRules(copy(editedRules).concat([{ id: "rule-" + Date.now(), name: "Any app", enabled: true, app: "*", title: "", preset: model.settings.defaultPreset || "everyday" }])) }
+  function setRuleApp(index, value) {
+    if (value === customAppPattern) { prompt("Match app names, for example *firefox*", editedRules[index].app, pattern => root.setRuleApp(index, pattern), "Use"); return }
+    var r = copy(editedRules); r[index].app = value
+    var app = appCatalog.find(a => a.pattern === value)
+    r[index].name = (app ? app.name : Catalog.appLabel({ app: value }, [])).slice(0, 80)
+    setRules(r)
+  }
   function saveRules() {
     if (savingRules || modalActive) return
     var submitted = copy(editedRules), generation = rulesGeneration
     savingRules = true
-    call("rules.save", {rules:submitted}, function(ok) {
+    call("rules.save", { rules: submitted }, function(ok) {
       root.savingRules = false
-      if (ok && generation === root.rulesGeneration) { root.rulesBaseline = JSON.stringify(submitted); root.rulesRevision = root.model.revision; root.notice = "App rules saved" }
+      if (ok && generation === root.rulesGeneration) { root.rulesBaseline = JSON.stringify(submitted); root.rulesRevision = root.model.revision; root.notify("Saved") }
     }, rulesRevision)
   }
-  function defaultAction(type) {
-    return ({key:{type:"key",key:"Return",modifiers:[]},media:{type:"media",command:"play-pause"},workspace:{type:"workspace",workspace:1},launch:{type:"launch",desktop:"org.gnome.Nautilus.desktop"},command:{type:"command",argv:["omarchy","launch","terminal"],detached:true},preset:{type:"preset",preset:"everyday"},page:{type:"page",page:draft.defaultPage}})[type]
+  function refreshApps() { call("apps.list", {}, function(ok, data) { if (ok && data && Array.isArray(data.apps)) root.appCatalog = data.apps }) }
+  function appOptions(rule) {
+    var list = appCatalog.map(a => ({ value: a.pattern, label: a.name || a.pattern, detail: a.running ? "open" : "" }))
+    if (rule.app && rule.app !== "*" && !list.some(o => o.value === rule.app)) list.unshift({ value: rule.app, label: Catalog.appLabel(rule, appCatalog), detail: "custom" })
+    return list.concat([{ value: "*", label: "Any app" }, { value: customAppPattern, label: "Custom pattern…" }])
   }
-  function actionField(key,value) { var a=copy(widget.action); a[key]=value; changeWidget("action",a) }
-  function localPath(url) { return decodeURIComponent(String(url).replace(/^file:\/\//,"")) }
+  function launchOptions(desktop) {
+    var list = appCatalog.map(a => ({ value: a.id + ".desktop", label: a.name || a.id }))
+    if (desktop && !list.some(o => o.value === desktop)) list.unshift({ value: desktop, label: desktop.replace(/\.desktop$/, "") })
+    return list
+  }
+
+  // ── Device ───────────────────────────────────────────────────────────────
+  function setDevice(on) { call(on ? "hardware.enable" : "hardware.disable", {}) }
+  function refreshHardware() { call("hardware.refresh", {}) }
+  function updateSystem(withOmarchy) {
+    guard(function() {
+      root.confirm("Update " + (withOmarchy ? "MarchyBar and Omarchy?" : "MarchyBar?"),
+        "A terminal opens and this window closes. Your layouts are kept.",
+        function() { root.close(); root.service.updateSystem(withOmarchy) }, "Update")
+    })
+  }
+  function localPath(url) { return decodeURIComponent(String(url).replace(/^file:\/\//, "")) }
+
   Connections {
     target: root.service
     function onSnapshotChanged() {
@@ -289,535 +334,145 @@ Item {
         if (JSON.stringify(root.model.rules || []) !== root.rulesBaseline) root.loadRules()
         else root.rulesRevision = root.model.revision || ""
       }
-      if (root.opened && root.draft) livePreview.restart()
+      if (root.opened && root.draft) livePreview.start()
     }
   }
-  onNoticeChanged: if(notice) noticeTimer.restart()
   onTabChanged: if (tab === 1) refreshApps()
-  onPreviewContextChanged: { previewGeneration++; boxes = []; if (opened) previewTimer.restart() }
-  onOpenedChanged: if (!opened) { previewGeneration++; boxes = [] }
+  onDraftChanged: previewTimer.start()
+  onPageIndexChanged: previewTimer.start()
+  onPreviewWidthChanged: previewTimer.start()
   onModalActiveChanged: if (!modalActive && previousFocus) Qt.callLater(() => { if (root.previousFocus && !root.modalActive) root.previousFocus.forceActiveFocus() })
-  Timer { id:noticeTimer; interval:4500; onTriggered:root.notice="" }
-  Timer { id: presentTimer; interval: 200; onTriggered:root.call("editor.present",{}) }
-  Timer { id: previewTimer; interval: 180; onTriggered: root.preview() }
+  Timer { id: noticeTimer; interval: 3500; onTriggered: root.notice = "" }
+  Timer { id: presentTimer; interval: 200; onTriggered: root.call("editor.present", {}) }
+  Timer { id: previewTimer; interval: 40; onTriggered: root.preview() }
   Timer { id: livePreview; interval: 400; onTriggered: root.preview() }
 
   FileDialog {
     id: fileDialog
-    title: root.exporting ? "Export preset to a .json file" : "Import preset from a .json file"
+    title: root.exporting ? "Export layout" : "Import layout"
     fileMode: root.exporting ? FileDialog.SaveFile : FileDialog.OpenFile
-    nameFilters: ["MarchyBar preset (*.json)"]
+    nameFilters: ["MarchyBar layout (*.json)"]
     defaultSuffix: "json"
     onAccepted: {
-      if (root.exporting) root.call("file.export", {id:root.draft.id,path:root.localPath(selectedFile)}, function(ok) {if(ok)root.notice="Preset exported"})
-      else root.call("file.import", {path:root.localPath(selectedFile)}, function(ok,p) { if(ok)root.load(p.id) })
+      if (root.exporting) root.call("file.export", { id: root.draft.id, path: root.localPath(selectedFile) }, ok => { if (ok) root.notify("Exported") })
+      else root.call("file.import", { path: root.localPath(selectedFile) }, (ok, p) => { if (ok) { root.load(p.id); root.notify("Imported " + p.name) } })
     }
   }
+
   FloatingWindow {
     id: window
     visible: root.opened
     title: "MarchyBar"
     implicitWidth: 1180
     implicitHeight: 800
-    minimumSize: Qt.size(960,640)
-    color: Color.background
-    onClosed: { root.close(); if(root.opened) Qt.callLater(() => { window.visible = true }) }
-    Shortcut { sequence: "Ctrl+S"; enabled: root.opened && !root.modalActive && root.tab===0 && root.dirty && !root.saving; onActivated: root.save() }
-    Shortcut { sequence: "Ctrl+Z"; enabled: root.opened && !root.modalActive && root.tab===0; onActivated: root.undo() }
-    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: root.opened && !root.modalActive && root.tab===0; onActivated: root.redo() }
-    Shortcut { sequence: "Escape"; enabled: root.opened && !root.editingSetting; onActivated: { if(root.promptVisible)root.promptVisible=false;else if(root.confirmAction)root.confirmAction=null;else root.close() } }
-
-    Rectangle { anchors.fill: parent; color: Color.background }
+    minimumSize: Qt.size(960, 640)
+    color: Commons.Color.background
+    onClosed: { root.close(); if (root.opened) Qt.callLater(() => { window.visible = true }) }
+    readonly property bool listening: root.opened && !root.modalActive && !root.recordingKeys
+    Shortcut { sequence: "Ctrl+S"; enabled: window.listening; onActivated: root.saveCurrent() }
+    Shortcut { sequence: "Ctrl+Z"; enabled: window.listening && root.tab === 0; onActivated: root.undo() }
+    Shortcut { sequence: "Ctrl+Shift+Z"; enabled: window.listening && root.tab === 0; onActivated: root.redo() }
+    Shortcut { sequence: "Escape"; enabled: root.opened && !root.recordingKeys; onActivated: root.goBack() }
 
     ColumnLayout {
       enabled: !root.modalActive
-      anchors.fill: parent; anchors.margins: 24; spacing: 16
+      anchors { fill: parent; margins: Style.space(24); topMargin: Style.space(18) }
+      spacing: Style.space(18)
 
-      // ── Header ───────────────────────────────────────────────────────────
-      RowLayout {
+      Item {
         Layout.fillWidth: true
-        spacing: 14
-        Rectangle {
-          implicitWidth: 44; implicitHeight: 44
-          radius: Style.cornerRadius
-          color: root.accentSoft
-          border.width: 1; border.color: root.accentLine
-          Label { anchors.centerIn: parent; text: "▰"; color: Color.accent; font.pixelSize: Style.font.display; font.bold: true }
+        implicitHeight: tabRow.implicitHeight
+        Row {
+          anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+          spacing: Style.space(10)
+          Glyph { text: Catalog.icons.touchbar; color: Commons.Color.accent; anchors.verticalCenter: parent.verticalCenter }
+          Txt { text: "MarchyBar"; font.pixelSize: Style.font.title; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
         }
-        ColumnLayout {
-          spacing: 1
-          Label { text: "MarchyBar"; font.pixelSize: Style.font.display; font.bold: true }
-          Hint { text: "Choose what appears on your Touch Bar." }
-        }
-        Item { Layout.fillWidth: true }
-        Rectangle {
-          implicitWidth: statusRow.implicitWidth + 26; implicitHeight: statusRow.implicitHeight + 14
-          radius: Style.cornerRadius
-          color: root.statusFill
-          border.width: 1; border.color: root.statusBorder
-          RowLayout {
-            id: statusRow
-            anchors.centerIn: parent
-            spacing: 8
-            Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: root.statusColor }
-            Label { text: root.statusText; color: root.statusColor; font.bold: true }
+        Row {
+          id: tabRow
+          anchors.centerIn: parent
+          spacing: Style.space(4)
+          Repeater {
+            model: root.tabs
+            Btn { required property var modelData; required property int index; objectName: "tab-" + modelData.id; iconText: modelData.icon; text: modelData.label; horizontalPadding: Style.space(14); selected: root.tab === index; onClicked: if (root.commitFields()) root.tab = index }
           }
         }
-        Button { text: "Automatic"; selected: Boolean(root.model.settings.automatic && !root.model.settings.pinnedPreset); tooltipText: root.model.reason || "Follow your app rules"; onClicked: root.call("automatic",{}) }
-      }
-
-      // ── Tabs ─────────────────────────────────────────────────────────────
-      RowLayout {
-        Layout.fillWidth: true
-        Rectangle {
-          implicitWidth: tabRow.implicitWidth + 10; implicitHeight: tabRow.implicitHeight + 10
-          radius: Style.cornerRadius
-          color: root.surface
-          border.width: 1; border.color: root.hairline
-          RowLayout {
-            id: tabRow
-            anchors.centerIn: parent
-            spacing: 4
-            Repeater {
-              model: ["Presets", "App rules", "Device"]
-              Button { required property int index; required property string modelData; text: modelData; selected: root.tab === index; horizontalPadding: 16; onClicked: root.tab = index }
-            }
-          }
+        Btn {
+          objectName: "status"
+          anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+          text: "    " + Catalog.status(root.model.status).text
+          tooltipText: root.model.reason || ""
+          onClicked: if (root.commitFields()) root.tab = 2
+          Rectangle { x: Style.space(11); anchors.verticalCenter: parent.verticalCenter; width: Style.space(8); height: width; radius: width / 2; color: root.statusColor }
         }
       }
 
-      // ── Alert / notice banner ───────────────────────────────────────────
       Rectangle {
-        visible: Boolean(root.alertMessage)
+        visible: root.problem !== "" && root.problem !== root.dismissedProblem
         Layout.fillWidth: true
-        implicitHeight: alertRow.implicitHeight + 20
+        implicitHeight: problemRow.implicitHeight + Style.space(14)
         radius: Style.cornerRadius
-        color: root.alertUrgent ? root.urgentSoft : root.accentSoft
-        border.width: 1; border.color: root.alertUrgent ? root.urgentLine : root.accentLine
+        color: Util.alpha(Commons.Color.urgent, 0.14)
+        border.width: 1; border.color: Util.alpha(Commons.Color.urgent, 0.5)
         RowLayout {
-          id: alertRow
-          anchors.fill: parent
-          anchors.leftMargin: 12; anchors.rightMargin: 12; anchors.topMargin: 10; anchors.bottomMargin: 10
-          spacing: 10
-          Label { text: root.alertUrgent ? "!" : "i"; font.bold: true; color: root.alertUrgent ? Color.urgent : Color.accent }
-          Label { id: alert; Layout.fillWidth: true; text: root.alertMessage; color: root.alertUrgent ? Color.urgent : Color.accent }
+          id: problemRow
+          anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Style.space(12); rightMargin: Style.space(6) }
+          spacing: Style.space(10)
+          Glyph { text: Catalog.icons.alert; color: Commons.Color.urgent }
+          Txt { Layout.fillWidth: true; text: root.problem; wrapMode: Text.WordWrap; maximumLineCount: 3 }
+          Btn { objectName: "installPackages"; visible: Boolean(root.service && root.service.missingPackages); text: "Set up"; bordered: true; onClicked: root.service.setupSystem() }
+          Btn { iconText: Catalog.icons.close; tooltipText: "Dismiss"; onClicked: root.dismissedProblem = root.problem }
         }
       }
 
       StackLayout {
-        Layout.fillWidth: true; Layout.fillHeight: true; currentIndex: root.tab
-
-        // ── Presets ────────────────────────────────────────────────────────
-        RowLayout {
-          spacing: 20
-          ColumnLayout {
-            Layout.preferredWidth: 224; Layout.maximumWidth: 224; Layout.fillHeight: true; spacing: 8
-            Rectangle {
-              Layout.fillWidth: true; Layout.fillHeight: true
-              color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-              Controls.ScrollView {
-                anchors.fill: parent; anchors.margins: 6
-                contentWidth: availableWidth; clip: true
-                ColumnLayout {
-                  width: parent.width; spacing: 2
-                  Repeater { model: root.model.presets || []
-                    Button { required property var modelData; Layout.fillWidth: true; text: modelData.name; leftAlign: true; iconText: modelData.customized ? "✎" : ""; selected: root.draft && root.draft.id === modelData.id; tooltipText: modelData.description || ""; onClicked: { var id = modelData.id; root.guard(() => root.load(id)) } }
-                  }
-                }
-              }
-            }
-            RowLayout {
-              Layout.fillWidth: true
-              spacing: 6
-              Button { objectName: "newPreset"; text: "+ New"; bordered: true; tooltipText: "Create a new preset"; onClicked: root.guard(() => root.prompt("New preset", "My preset", name => root.call("preset.create",{name:name},(ok,p)=>{if(ok)root.load(p.id)}))) }
-              Button { text: "Import preset…"; bordered: true; tooltipText: "Load a preset from a .json file"; onClicked: root.guard(() => { root.exporting = false; fileDialog.open() }) }
-              Item { Layout.fillWidth: true }
-            }
-          }
-          ColumnLayout {
-            Layout.fillWidth: true; Layout.fillHeight: true; spacing: 12; visible: root.draft !== null
-
-            Card {
-              Layout.fillWidth: true
-              padding: 10
-              spacing: 8
-              RowLayout {
-                spacing: 8
-                KeyboardField { Layout.fillWidth: true; text: root.draft ? root.draft.name : ""; objectName: "presetName"; placeholderText: "Preset name"; onKeyboardEdited: root.mutate(d => { d.name = text }) }
-                Button { text: "Duplicate"; tooltipText: "Make a copy of this preset"; onClicked: { var from = root.draft.id; var name = root.draft.name; root.guard(() => root.prompt("Duplicate saved preset", name + " copy", value => root.call("preset.create",{name:value,from:from},(ok,p)=>{if(ok)root.load(p.id)}))) } }
-                Button { text: "Export preset…"; tooltipText: "Save this preset as a .json file"; onClicked: { root.exporting = true; fileDialog.open() } }
-              }
-              KeyboardField { Layout.fillWidth: true; text: root.draft ? root.draft.description || "" : ""; placeholderText: "A short description"; onKeyboardEdited: root.mutate(d => { d.description = text }) }
-            }
-
-            RowLayout {
-              Layout.fillWidth: true; spacing: 8
-              Hint { text: "Page" }
-              Dropdown { Layout.fillWidth: true; options: root.pageOptions; modelValue: root.page ? root.page.id : ""; onChanged: value => root.selectPage(root.draft.pages.findIndex(p => p.id === value)) }
-              Button { text: "+ Add page"; bordered: true; tooltipText: "Add a page to this preset"; onClicked: { if(!root.commitFields())return; root.prompt("New page","New page",name=>{root.mutate(d=>d.pages.push({id:"page-"+Date.now(),name:name,widgets:[{id:"clock",type:"clock",weight:1}]}));root.pageIndex=root.draft.pages.length-1;root.widgetIndex=0}) } }
-              Button { text: "Rename page"; tooltipText: "Rename this page"; onClicked: root.prompt("Rename page", root.page.name, name => root.mutate(d => { d.pages[root.pageIndex].name = name })) }
-              Button { text: "Remove page"; tooltipText: "Remove this page"; enabled: root.draft && root.draft.pages.length > 1; opacity: enabled ? 1 : 0.4; onClicked: { if(!root.commitFields())return; root.confirm("Remove this page?","Buttons that link to this page must be updated before saving.",()=>{var old=root.page.id;root.mutate(d=>{d.pages.splice(root.pageIndex,1);if(d.defaultPage===old)d.defaultPage=d.pages[0].id;if(d.fnPage===old)d.fnPage=null});root.pageIndex=0;root.widgetIndex=0},"Remove page") } }
-            }
-
-            ColumnLayout {
-              Layout.fillWidth: true; spacing: 4
-              RowLayout {
-                Layout.fillWidth: true; spacing: 10
-                ColumnLayout {
-                  Layout.fillWidth: true; spacing: 4
-                  Hint { text: "Default page" }
-                  Dropdown { Layout.fillWidth: true; options: root.pageOptions; modelValue: root.draft ? root.draft.defaultPage : ""; onChanged: value => root.mutate(d => { d.defaultPage = value }) }
-                }
-                ColumnLayout {
-                  Layout.fillWidth: true; spacing: 4
-                  Hint { text: "When holding Fn" }
-                  Dropdown { Layout.fillWidth: true; options: [{value:"",label:"No alternate page"}].concat(root.pageOptions); modelValue: root.draft ? root.draft.fnPage || "" : ""; onChanged: value => root.mutate(d => { d.fnPage = value || null }) }
-                }
-                ColumnLayout {
-                  Layout.fillWidth: true; spacing: 4
-                  Hint { text: "Preview size (preview only)" }
-                  Dropdown { Layout.fillWidth: true; options: [{value:"2170",label:"2170 · Esc on screen"},{value:"2008",label:"2008 · physical Esc"}]; modelValue: String(root.previewWidth); onChanged: value => { root.previewWidth = Number(value); previewTimer.restart(); root.call("settings.save", {settings:{previewWidth:root.previewWidth}}) } }
-                }
-              }
-              Hint { Layout.fillWidth: true; text: "Pages are screens on the Touch Bar: the default page opens first, and holding Fn shows the alternate page." }
-            }
-
-            Rectangle {
-              Layout.fillWidth: true
-              implicitHeight: previewColumn.implicitHeight + 20
-              color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-              ColumnLayout {
-                id: previewColumn
-                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
-                spacing: 6
-                Rectangle {
-                  Layout.fillWidth: true
-                  implicitHeight: 56
-                  radius: Style.cornerRadius
-                  color: Qt.rgba(0, 0, 0, 0.35)
-                  border.width: 1; border.color: root.hairline
-                  Item {
-                    id: previewBox
-                    anchors.fill: parent; anchors.margins: 8
-                    Image { id: previewImage; anchors.fill: parent; fillMode: Image.PreserveAspectFit; cache: false; source: root.service && root.service.previewPath ? "file://"+root.service.previewPath+"?v="+root.service.frame : "" }
-                    Repeater { model: root.boxes
-                      Rectangle {
-                        id: cell
-                        required property var modelData
-                        required property int index
-                        x: modelData.x/root.previewWidth*previewBox.width
-                        width: modelData.w/root.previewWidth*previewBox.width
-                        height: previewImage.paintedHeight
-                        y: (previewBox.height-height)/2
-                        color: "transparent"; border.width: root.widgetIndex === index ? 2 : 0; border.color: Color.accent; radius: Style.cornerRadius
-                        MouseArea {
-                          anchors.fill: parent; cursorShape: Qt.OpenHandCursor
-                          property real startX: 0
-                          onPressed: mouse => {
-                            var index = cell.index, generation = root.previewGeneration
-                            startX = mouse.x
-                            if(!root.selectWidget(index) || generation !== root.previewGeneration) mouse.accepted = false
-                          }
-                          onReleased: mouse => {
-                            var position = (cell.x+mouse.x)/previewBox.width*root.previewWidth
-                            var target = root.boxes.findIndex(b => position >= b.x && position < b.x+b.w)
-                            if(Math.abs(mouse.x-startX) > 10 && target >= 0) root.moveWidget(cell.index, target)
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-                Hint { Layout.fillWidth: true; text: "Preview · Click to select · drag to reorder"; horizontalAlignment: Text.AlignHCenter }
-                Label { Layout.fillWidth: true; visible: root.previewError !== ""; text: root.previewError; color: Color.urgent }
-              }
-            }
-
-            RowLayout {
-              Layout.fillHeight: true; Layout.fillWidth: true; spacing: 14
-              Rectangle {
-                Layout.preferredWidth: 224; Layout.maximumWidth: 224; Layout.fillHeight: true
-                color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-                ColumnLayout {
-                  anchors.fill: parent; anchors.margins: 8; spacing: 8
-                  Controls.ScrollView {
-                    Layout.fillWidth: true; Layout.fillHeight: true
-                    contentWidth: availableWidth; clip: true
-                    ColumnLayout {
-                      width: parent.width; spacing: 2
-                      Repeater { model: root.page ? root.page.widgets : []
-                        Button { required property var modelData; required property int index; Layout.fillWidth: true; leftAlign: true; iconText: root.widgetGlyph(modelData.type); text: (index+1)+"  "+(modelData.label || modelData.type); selected: root.widgetIndex === index; onClicked: root.selectWidget(index) }
-                      }
-                    }
-                  }
-                  RowLayout {
-                    spacing: 6
-                    Ui.Dropdown { id: addType; objectName: "addWidgetType"; Layout.fillWidth: true; options: (root.model.widgetTypes || []).map(type => ({value:type, label:root.widgetTypeName(type)})); value: "button"; onChanged: value => addType.value = value }
-                    Button { text: "Add"; bordered: true; tooltipText: "Add this widget to the page"; onClicked: root.addWidget(addType.value) }
-                  }
-                }
-              }
-              Rectangle {
-                Layout.fillHeight: true; Layout.fillWidth: true
-                color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-                Controls.ScrollView {
-                  anchors.fill: parent; anchors.margins: 14
-                  contentWidth: availableWidth; clip: true
-                  ColumnLayout {
-                    width: parent.width; spacing: 10; visible: Boolean(root.widget !== null)
-                    RowLayout {
-                      spacing: 6
-                      Label { text: root.widget ? root.widgetTypeName(root.widget.type) : ""; font.bold: true; Layout.fillWidth: true }
-                      Button { text: "←"; tooltipText: "Move left"; onClicked: root.moveWidget(root.widgetIndex, root.widgetIndex - 1) }
-                      Button { text: "→"; tooltipText: "Move right"; onClicked: root.moveWidget(root.widgetIndex, root.widgetIndex + 1) }
-                      Button { text: "Remove"; tooltipText: "Remove this widget"; enabled: root.page && root.page.widgets.length > 1; onClicked: { if(!root.commitFields())return; root.mutate(d => d.pages[root.pageIndex].widgets.splice(root.widgetIndex, 1)); root.widgetIndex = Math.max(0, root.widgetIndex - 1) } }
-                    }
-                    KeyboardField { Layout.fillWidth: true; text: root.widget ? root.widget.label || "" : ""; placeholderText: "Widget label"; onKeyboardEdited: root.changeWidget("label", text) }
-                    RowLayout {
-                      spacing: 8
-                      Hint { text: "Width"; Layout.preferredWidth: 72 }
-                      DraftField { Layout.preferredWidth: 70; text: root.widget ? String(root.widget.weight) : "1"; validator: DoubleValidator { bottom: 0.25; top: 12; decimals: 2 } applyValue: value => root.changeWidget("weight", Number.fromLocaleString(Qt.locale(validator.locale), value)) }
-                      Hint { text: "Relative width"; Layout.fillWidth: true }
-                    }
-                    RowLayout {
-                      visible: Boolean(root.widget && root.widget.type === "slider"); spacing: 8
-                      Hint { text: "Channel"; Layout.preferredWidth: 72 }
-                      Dropdown { Layout.fillWidth: true; options: root.model.channels || []; modelValue: root.widget ? root.widget.channel || "volume" : "volume"; onChanged: value => root.changeWidget("channel", value) }
-                    }
-                    RowLayout {
-                      visible: Boolean(root.widget && root.widget.type === "button"); spacing: 8
-                      Hint { text: "On tap"; Layout.preferredWidth: 72 }
-                      Dropdown { Layout.fillWidth: true; options: ["key","media","workspace","launch","command","preset","page"].map(type => ({value:type, label:root.actionTypeName(type)})); modelValue: root.widget && root.widget.action ? root.widget.action.type : "key"; onChanged: value => { if(root.commitFields()) root.changeWidget("action", root.defaultAction(value)) } }
-                    }
-                    KeyboardField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "key"); text: root.widget && root.widget.action ? root.widget.action.key || "" : ""; placeholderText: "Key (Return, F1, s…)"; onKeyboardEdited: root.actionField("key", text) }
-                    RowLayout {
-                      visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "key")
-                      spacing: 6
-                      Item { Layout.preferredWidth: 72 }
-                      Repeater { model: ["ctrl","alt","shift","logo"]
-                        Button { required property string modelData; text: modelData === "logo" ? "Super" : modelData; selected: Boolean(root.widget && root.widget.action && (root.widget.action.modifiers || []).includes(modelData)); onClicked: { var m = (root.widget.action.modifiers || []).slice(); var i = m.indexOf(modelData); if(i < 0) m.push(modelData); else m.splice(i, 1); root.actionField("modifiers", m) } }
-                      }
-                    }
-                    Dropdown { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "media"); options: ["play-pause","previous","next","stop"]; modelValue: root.widget && root.widget.action ? root.widget.action.command || "play-pause" : "play-pause"; onChanged: value => root.actionField("command", value) }
-                    DraftField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "workspace"); text: root.widget && root.widget.action ? String(root.widget.action.workspace || 1) : "1"; validator: IntValidator { bottom: 1; top: 99 } applyValue: value => root.actionField("workspace", Number.fromLocaleString(Qt.locale(validator.locale), value)) }
-                    KeyboardField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "launch"); text: root.widget && root.widget.action ? root.widget.action.desktop || "" : ""; placeholderText: "Application desktop ID"; onKeyboardEdited: root.actionField("desktop", text) }
-                    DraftField { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "command"); text: root.widget && root.widget.action ? JSON.stringify(root.widget.action.argv || []) : "[]"; placeholderText: '["program", "argument"]'; applyValue: value => { var argv = JSON.parse(value); if(!Array.isArray(argv) || !argv.length || argv.some(a => typeof a !== "string")) throw new Error("Use a JSON array of command arguments"); root.actionField("argv", argv) } }
-                    Button { visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "command"); text: "Run independently"; selected: Boolean(root.widget && root.widget.action && root.widget.action.detached); tooltipText: "For applications that stay open. Do not wait for exit or capture output."; onClicked: root.actionField("detached", !root.widget.action.detached) }
-                    Dropdown { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "preset"); options: root.presetOptions; modelValue: root.widget && root.widget.action ? root.widget.action.preset || "everyday" : "everyday"; onChanged: value => root.actionField("preset", value) }
-                    Dropdown { Layout.fillWidth: true; visible: Boolean(root.widget && root.widget.type === "button" && root.widget.action && root.widget.action.type === "page"); options: root.pageOptions; modelValue: root.widget && root.widget.action ? root.widget.action.page || "" : ""; onChanged: value => root.actionField("page", value) }
-                    RowLayout {
-                      visible: Boolean(root.widget && root.widget.type === "button"); spacing: 8
-                      Hint { text: "Hold action"; Layout.preferredWidth: 72 }
-                      DraftField { Layout.fillWidth: true; text: root.widget && root.widget.holdAction ? JSON.stringify(root.widget.holdAction) : ""; placeholderText: '{"type":"media","command":"play-pause"}'; applyValue: value => { var action = value.trim() ? JSON.parse(value) : null; if(action !== null && (typeof action !== "object" || Array.isArray(action) || !action.type)) throw new Error("Hold action must be an action object"); root.mutate(d => { if(action) d.pages[root.pageIndex].widgets[root.widgetIndex].holdAction = action; else delete d.pages[root.pageIndex].widgets[root.widgetIndex].holdAction }) } }
-                    }
-                  }
-                }
-              }
-            }
-
-            Rectangle {
-              Layout.fillWidth: true
-              implicitHeight: actionRow.implicitHeight + 14
-              color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-              RowLayout {
-                id: actionRow
-                anchors.fill: parent
-                anchors.leftMargin: 8; anchors.rightMargin: 8; anchors.topMargin: 7; anchors.bottomMargin: 7
-                spacing: 6
-                Button { text: "Reload"; tooltipText: "Discard unsaved changes and reload the saved preset"; onClicked: { var id = root.draft.id; root.guard(() => root.load(id)) } }
-                Button { text: "Undo"; enabled: root.history.length > 0; onClicked: root.undo() }
-                Button { text: "Redo"; enabled: root.future.length > 0; onClicked: root.redo() }
-                Button { text: root.draftBundled ? "Restore original" : "Delete preset"; tooltipText: root.draftBundled ? "Discard your edits and restore the bundled preset" : "Delete this custom preset"; onClicked: { var p = root.model.presets.find(p => p.id === root.draft.id); var revision = root.editRevision; root.confirm(p.bundled ? "Restore original preset?" : "Delete this preset?", p.bundled ? "Your edits to this preset will be removed." : "App rules and the default will use Everyday instead.", () => root.call(p.bundled ? "preset.restore" : "preset.delete", {id:p.id,replacement:"everyday"}, ok => { if(ok) root.load(p.bundled ? p.id : "everyday") }, revision), p.bundled ? "Restore original" : "Delete preset") } }
-                Item { Layout.fillWidth: true }
-                Hint { text: root.dirty ? "Unsaved changes" : "Saved"; color: root.dirty ? Color.accent : Color.muted; font.bold: root.dirty }
-                Button { text: root.model.trialEnds ? "Stop trial" : "Try on Touch Bar"; tooltipText: root.model.trialEnds ? "Stop the trial and go back to the previous layout" : "Show this draft on the Touch Bar for 20 seconds, then roll back"; onClicked: root.call(root.model.trialEnds ? "revert" : "try", root.model.trialEnds ? {} : {preset:root.draft,page:root.page.id}) }
-                Button { objectName: "savePreset"; text: "Save"; bordered: true; selected: root.dirty; enabled: root.dirty && !root.saving; tooltipText: "Save changes (Ctrl+S)"; onClicked: root.save() }
-                Button { text: "Always use"; bordered: true; selected: Boolean(root.draft && root.model.settings.pinnedPreset === root.draft.id); enabled: !root.dirty; tooltipText: root.dirty ? "Save your changes first" : "Always use this preset instead of automatic app switching"; onClicked: root.call("preset.apply",{id:root.draft.id}) }
-              }
-            }
-          }
-        }
-
-        // ── App rules ──────────────────────────────────────────────────────
-        ColumnLayout {
-          spacing: 12
-          Label { text: "A layout for every app"; font.bold: true; font.pixelSize: Style.font.heading }
-          Hint { text: "Pick a layout for each app. The first matching rule wins, so order matters."; Layout.fillWidth: true }
-          Controls.ScrollView {
-            Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-            contentWidth: availableWidth
-            ColumnLayout {
-              width: parent.width; spacing: 10
-              Rectangle {
-                visible: root.ruleDraft.length === 0
-                Layout.fillWidth: true
-                implicitHeight: emptyRules.implicitHeight + 36
-                color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-                ColumnLayout {
-                  id: emptyRules
-                  anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 18
-                  spacing: 4
-                  Label { text: "No app rules yet"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
-                  Hint { text: "Add a rule to choose a Touch Bar layout for specific apps."; Layout.alignment: Qt.AlignHCenter }
-                }
-              }
-              Repeater { model: root.ruleDraft
-                Rectangle {
-                  id: ruleRow
-                  required property var modelData
-                  required property int index
-                  Layout.fillWidth: true
-                  implicitHeight: ruleColumn.implicitHeight + 24
-                  opacity: ruleRow.modelData.enabled ? 1 : 0.6
-                  color: root.surface; border.width: 1; border.color: root.hairline; radius: Style.cornerRadius
-                  ColumnLayout {
-                    id: ruleColumn
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12
-                    spacing: 10
-                    RowLayout {
-                      spacing: 8
-                      Rectangle {
-                        implicitWidth: 24; implicitHeight: 24; radius: Style.cornerRadius
-                        color: root.accentSoft
-                        Label { anchors.centerIn: parent; text: String(ruleRow.index + 1); color: Color.accent; font.bold: true; font.pixelSize: Style.font.bodySmall }
-                      }
-                      Ui.ToggleSwitch { checked: ruleRow.modelData.enabled; onToggled: root.editRule(ruleRow.index, "enabled", !checked) }
-                      KeyboardField { Layout.fillWidth: true; text: ruleRow.modelData.name; placeholderText: "Rule name"; onKeyboardEdited: root.editRuleText(ruleRow.modelData.id, "name", text) }
-                      Hint { text: "Preset" }
-                      Dropdown { Layout.preferredWidth: 180; options: root.presetOptions; modelValue: ruleRow.modelData.preset; onChanged: value => root.editRule(ruleRow.index, "preset", value) }
-                      Button { text: "↑"; tooltipText: "Move up"; enabled: ruleRow.index > 0; onClicked: root.moveRule(ruleRow.index, -1) }
-                      Button { text: "↓"; tooltipText: "Move down"; enabled: ruleRow.index < root.ruleDraft.length - 1; onClicked: root.moveRule(ruleRow.index, 1) }
-                      Button { text: "Remove"; tooltipText: "Remove this rule"; onClicked: { var r = root.copy(root.editedRules); r.splice(ruleRow.index, 1); root.ruleTextEdits = ({}); root.ruleDraft = r } }
-                    }
-                    RowLayout {
-                      spacing: 8
-                      Hint { text: "App"; Layout.preferredWidth: 34 }
-                      Dropdown {
-                        Layout.fillWidth: true
-                        options: root.appOptions(ruleRow.modelData.app)
-                        modelValue: ruleRow.modelData.app
-                        onChanged: value => {
-                          if (value === root.customAppPattern) root.prompt("App pattern (for example *firefox*)", ruleRow.modelData.app, name => root.editRule(ruleRow.index, "app", name.trim()))
-                          else root.editRule(ruleRow.index, "app", value)
-                        }
-                      }
-                      Hint { text: "Window title"; Layout.preferredWidth: 84 }
-                      KeyboardField { Layout.fillWidth: true; text: ruleRow.modelData.title; placeholderText: "Window title contains (optional)"; onKeyboardEdited: root.editRuleText(ruleRow.modelData.id, "title", text) }
-                    }
-                  }
-                }
-              }
-            }
-          }
-          RowLayout {
-            spacing: 8
-            Button { text: "+ Add rule"; bordered: true; onClicked: { var r = root.copy(root.editedRules); r.push({id:"rule-"+Date.now(),name:"New rule",enabled:true,app:"*",title:"",preset:"everyday"}); root.ruleTextEdits = ({}); root.ruleDraft = r } }
-            Item { Layout.fillWidth: true }
-            Button { text: "Discard"; enabled: root.rulesDirty; onClicked: root.loadRules() }
-            Button { text: "Save rules"; bordered: true; selected: root.rulesDirty; enabled: root.rulesDirty && !root.savingRules; onClicked: root.saveRules() }
-          }
-        }
-
-        // ── Device ─────────────────────────────────────────────────────────
-        Controls.ScrollView {
-          contentWidth: availableWidth
-          clip: true
-          ColumnLayout {
-            width: parent.width; spacing: 14
-
-            Card {
-              Layout.fillWidth: true
-              padding: 14
-              spacing: 12
-              RowLayout {
-                spacing: 10
-                Label { text: "Touch Bar"; font.bold: true; font.pixelSize: Style.font.heading }
-                Item { Layout.fillWidth: true }
-                Hint { text: (root.modelName(root.model.hardware.model) || "Detecting hardware") + (root.model.hardware.kernel ? " · " + root.model.hardware.kernel : "") }
-              }
-              Label { visible: Boolean(root.model.hardware.kernelNote); text: root.model.hardware.kernelNote || ""; color: Color.urgent; wrapMode: Text.Wrap; Layout.fillWidth: true }
-              RowLayout {
-                spacing: 8
-                Button { text: "Set up Touch Bar"; bordered: true; enabled: Boolean(root.service); tooltipText: "Install or update the device helper"; onClicked: root.service.setupSystem() }
-                Button {
-                  text: root.model.status === "ready" ? "Disable Touch Bar" : "Enable Touch Bar"; bordered: true; enabled: Boolean(root.model.hardware.broker)
-                  tooltipText: root.model.status === "ready" ? "Restore the previous Touch Bar controls" : "Enable the Touch Bar"
-                  onClicked: {
-                    if (root.model.status === "ready") root.confirm("Turn off the Touch Bar?", "MarchyBar will stop and the built-in Touch Bar controls will return. You can turn it on again later.", () => root.call("hardware.disable", {}), "Turn off")
-                    else root.call("hardware.enable", {})
-                  }
-                }
-                Button { text: "Refresh diagnostics"; tooltipText: "Show detected hardware, kernel and backend details"; onClicked: root.call("diagnostics", {}, (ok, d) => { if(ok) diagnostic.text = JSON.stringify(d, null, 2) }) }
-              }
-            }
-
-            Card {
-              Layout.fillWidth: true
-              padding: 14
-              spacing: 10
-              Label { text: "Preferences"; font.bold: true; font.pixelSize: Style.font.heading }
-              RowLayout {
-                spacing: 10
-                Hint { text: "Default preset"; Layout.preferredWidth: 240 }
-                Dropdown {
-                  id: defaultPreset; Layout.preferredWidth: 260; options: root.presetOptions; modelValue: root.model.settings.defaultPreset || "everyday"
-                  property bool pending: false
-                  enabled: !pending
-                  onChanged: value => { pending = true; root.call("settings.save", {settings:{defaultPreset:value}}, () => { defaultPreset.pending = false; defaultPreset.syncValue() }) }
-                }
-              }
-              RowLayout { spacing: 10; Hint { text: "Touch Bar brightness (0–100%)"; Layout.preferredWidth: 300 } SettingNumber { id: brightnessField; Layout.preferredWidth: 120; savedValue: Math.round((root.model.settings.brightness ?? 128) / 255 * 100); minimum: 0; maximum: 100; onCommitted: (value, complete) => root.call("settings.save", {settings:{brightness:Math.round(value / 100 * 255)}}, complete) } }
-              RowLayout { spacing: 10; Hint { text: "Dim after seconds (0 = never)"; Layout.preferredWidth: 300 } SettingNumber { id: dimAfterField; objectName: "dimAfter"; Layout.preferredWidth: 120; savedValue: root.model.settings.dimAfter ?? 0; maximum: 3600; onCommitted: (value, complete) => root.call("settings.save", {settings:{dimAfter:value}}, complete) } }
-              RowLayout { spacing: 10; Hint { text: "Turn off after seconds (0 = never)"; Layout.preferredWidth: 300 } SettingNumber { id: offAfterField; objectName: "offAfter"; Layout.preferredWidth: 120; savedValue: root.model.settings.offAfter ?? 0; maximum: 7200; onCommitted: (value, complete) => root.call("settings.save", {settings:{offAfter:value}}, complete) } }
-            }
-
-            Card {
-              visible: diagnostic.text !== ""
-              Layout.fillWidth: true
-              padding: 14
-              spacing: 8
-              Label { text: "Diagnostics"; font.bold: true; font.pixelSize: Style.font.heading }
-              Label { id: diagnostic; Layout.fillWidth: true; text: ""; font.pixelSize: Style.font.bodySmall; color: Color.muted; wrapMode: Text.Wrap }
-            }
-
-            Card {
-              Layout.fillWidth: true
-              padding: 14
-              spacing: 10
-              Label { text: "Updates"; font.bold: true; font.pixelSize: Style.font.heading }
-              Hint { text: "Opens a Terminal window to update MarchyBar. Your presets are kept."; Layout.fillWidth: true }
-              RowLayout {
-                spacing: 8
-                Button { text: "Update MarchyBar"; bordered: true; enabled: Boolean(root.service); onClicked: root.updateSystem(false) }
-              }
-            }
-          }
-        }
+        Layout.fillWidth: true; Layout.fillHeight: true
+        currentIndex: root.tab
+        LayoutsPage { editor: root }
+        AppsPage { editor: root }
+        DevicePage { editor: root }
       }
     }
 
+    Rectangle {
+      objectName: "notice"
+      visible: opacity > 0
+      opacity: root.notice !== "" ? 1 : 0
+      anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Style.space(36) }
+      width: noticeText.implicitWidth + Style.space(32); height: noticeText.implicitHeight + Style.space(18)
+      radius: Style.cornerRadius
+      color: root.noticeUrgent ? Commons.Color.urgent : Commons.Color.foreground
+      Behavior on opacity { NumberAnimation { duration: Style.duration(140) } }
+      Txt { id: noticeText; property string last: ""; anchors.centerIn: parent; color: Commons.Color.background; font.bold: true; text: root.notice || last; onTextChanged: if (root.notice) last = root.notice }
+    }
+
     Controls.Popup {
-      anchors.centerIn: parent; width: parent.width; height: parent.height; visible: root.modalActive
-      modal: true; focus: true; padding: 0; closePolicy: Controls.Popup.NoAutoClose
-      background: Rectangle { color: Qt.rgba(0, 0, 0, 0.6) }
-      onOpened: { if(root.promptVisible) promptField.forceActiveFocus(); else cancelButton.forceActiveFocus() }
+      anchors.centerIn: parent; width: parent.width; height: parent.height
+      visible: root.modalActive
+      modal: true; focus: true; padding: 0
+      closePolicy: Controls.Popup.NoAutoClose
+      background: Rectangle { color: Util.alpha(Commons.Color.background, 0.72) }
+      onOpened: if (root.promptVisible) promptField.forceActiveFocus(); else cancelButton.forceActiveFocus()
       Rectangle {
-        anchors.centerIn: parent; width: 520; height: dialogContent.implicitHeight + 56; color: Color.background; border.color: Color.accent; border.width: 1; radius: Style.cornerRadius
-        Keys.onEscapePressed: { root.confirmAction = null; root.promptVisible = false }
+        anchors.centerIn: parent
+        width: Style.space(440); height: dialog.implicitHeight + Style.space(44)
+        color: Commons.Color.background
+        border.color: Util.alpha(Commons.Color.foreground, 0.3); border.width: 1
+        radius: Style.cornerRadius
+        Keys.onEscapePressed: root.dismissModal()
         ColumnLayout {
-          id: dialogContent; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 28; spacing: 16
-          Rectangle {
-            implicitWidth: 32; implicitHeight: 4; radius: 2; color: Color.accent
-            Layout.alignment: Qt.AlignLeft
-          }
-          Label { text: root.promptVisible ? root.promptTitle : root.confirmTitle; font.bold: true; font.pixelSize: Style.font.title; Layout.fillWidth: true }
-          Label { visible: !root.promptVisible; text: root.confirmText; Layout.fillWidth: true; color: Color.muted }
-          KeyboardField { id: promptField; objectName: "promptField"; visible: root.promptVisible; Layout.fillWidth: true; text: root.promptValue; onKeyboardEdited: root.promptValue = text; onAccepted: if(root.promptValue.trim()){var action=root.promptAction;root.promptVisible=false;action(root.promptValue.trim())} }
+          id: dialog
+          anchors { left: parent.left; right: parent.right; top: parent.top; margins: Style.space(22) }
+          spacing: Style.space(12)
+          Txt { text: root.promptVisible ? root.promptTitle : root.confirmTitle; font.bold: true; font.pixelSize: Style.font.heading; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+          Hint { visible: !root.promptVisible; text: root.confirmText; Layout.fillWidth: true; font.pixelSize: Style.font.body }
+          KeyboardField { id: promptField; objectName: "promptField"; visible: root.promptVisible; Layout.fillWidth: true; text: root.promptValue; onKeyboardEdited: root.promptValue = text; onAccepted: root.acceptModal() }
           RowLayout {
-            spacing: 8
+            Layout.topMargin: Style.space(6)
+            spacing: Style.space(8)
             Item { Layout.fillWidth: true }
-            Button { id: cancelButton; text: "Cancel"; bordered: true; onClicked: { root.confirmAction = null; root.promptVisible = false } }
-            Button { text: root.promptVisible ? "Create" : root.confirmLabel; bordered: true; selected: true; onClicked: { if(root.promptVisible) { if(!root.promptValue.trim()) return; var action = root.promptAction; root.promptVisible = false; action(root.promptValue.trim()) } else { var action = root.confirmAction; root.confirmAction = null; action() } } }
+            Btn { id: cancelButton; text: "Cancel"; onClicked: root.dismissModal() }
+            PrimaryButton { objectName: "accept"; text: root.promptVisible ? root.promptLabel : root.confirmLabel; enabled: !root.promptVisible || root.promptValue.trim() !== ""; onClicked: root.acceptModal() }
           }
         }
       }

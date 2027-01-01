@@ -20,7 +20,25 @@ Pick the bump from the user-visible impact:
 
 The preset `schemaVersion` and control `protocolVersion` are independent integers. Bump them only when their own contracts change; a release bump does not imply either.
 
-To publish, update `CHANGELOG.md`, bump the version, commit, tag `vX.Y.Z`, and push the tag. The release workflow verifies the tag against the version files, runs the checks, and creates the GitHub release.
+### Branches
+
+- `main` is where work happens. Open pull requests against it.
+- `release` is what people get: `omarchy plugin add` and `omarchy plugin update` follow the repository's default branch, so `release` has to be the default branch. Nobody pushes to it. Only the release workflow moves it, and only forward.
+
+### Publishing a release
+
+1. On `main`, give the changes in `CHANGELOG.md` a section for the new version, bump the version and commit.
+2. Tag that commit `vX.Y.Z` and push the tag.
+
+The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests and runs Omarchy's own plugin validator. Only if all of that passes does it move `release` to the tagged commit and create the GitHub release. If something fails, `release` stays where it is: fix it on `main` and tag a new version.
+
+### Marketplace verification
+
+The Omarchy marketplace verifies one exact commit, which has to be the current head of the default branch. Any later commit there shows as unverified. That is why `release` only moves with a release.
+
+After a release, copy the full commit from the workflow's summary and open the marketplace's [verification form](https://github.com/omacom/omarchy-plugin-marketplace/issues/new?template=verify-plugin.yml) with **Verify and publish a newer upstream commit**. While MarchyBar is not listed under its current plugin ID, edit its open [submission](https://github.com/omacom/omarchy-plugin-marketplace/issues/16013) instead, which starts the checks again. Don't release again until the marketplace is done, because a new commit makes the request out of date.
+
+The marketplace will ask for a manual review: setup installs packages, builds the system package and asks for a password. Its rules allow that if the source is pinned to a full commit, as in `bin/install.sh`.
 
 ## Local checks
 
@@ -45,3 +63,5 @@ omarchy plugin validate "$package_dir"
 ```
 
 Never run the renderer as root. Test layout and protocol changes in preview mode before enabling hardware. Keep user presets separate from bundled files. Document any change to the device helper and its required setup procedure.
+
+`bin/install.sh` builds the system package from a fixed commit. Leave that pin alone unless files in `packaging/` change. When they do, commit that change first, then point `SNAPSHOT` at that commit and update `HELPER_SHA256` in a second commit. `tests/install_test.py` fails until the two agree. Merge such a pull request without squashing: a release is refused when the pinned commit is not in its history.

@@ -30,7 +30,7 @@ test('real daemon protocol: preview, CRUD, app layouts, privacy, export, rollbac
   assert.equal(fs.readFileSync(app.previewPath).subarray(1,4).toString(),'PNG');
   await ok('preset.apply',{id:p.id});assert.equal(app.active.id,p.id);
   await ok('automatic');await ok('simulate',{data:{app:'chromium',title:'Private page'}});assert.equal(app.active.id,'browser');
-  await ok('try',{preset:p});assert.equal(app.active.id,p.id);assert.ok(app.trial.ends>Date.now());
+  await ok('try',{preset:p});assert.equal(app.active.id,p.id);assert.ok(app.trial.ends>Date.now());await ok('preset.save',{preset:p});assert.equal(app.trial,null,'Saving ends the trial');await ok('try',{preset:p});
   await ok('revert');assert.equal(app.active.id,'browser');
   const classic=app.store.get('classic');classic.pages[0].widgets[0].label='SECRET';await ok('preset.save',{preset:classic});
   await ok('simulate',{locked:true});assert.equal(app.active.id,'classic');assert.equal(app.active.preset.pages[0].widgets[0].label,'F1');assert.equal(app.snapshot().data.title,'');

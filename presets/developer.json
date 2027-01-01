@@ -27,7 +27,8 @@
             "modifiers": [
               "ctrl"
             ]
-          }
+          },
+          "icon": "󰍉"
         },
         {
           "id": "save",
@@ -40,7 +41,8 @@
             "modifiers": [
               "ctrl"
             ]
-          }
+          },
+          "icon": "󰠘"
         },
         {
           "id": "terminal",
@@ -55,7 +57,8 @@
               "launch",
               "terminal"
             ]
-          }
+          },
+          "icon": "󰆍"
         },
         {
           "id": "cpu",

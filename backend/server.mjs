@@ -45,7 +45,7 @@ export class MarchyBar {
   }
   snapshot() {
     const a = this.active;
-    return { protocolVersion: PROTOCOL_VERSION, ...this.store.snapshot(), status: this.status, hardware: this.hardware,
+    return { protocolVersion: PROTOCOL_VERSION, version: VERSION, ...this.store.snapshot(), status: this.status, hardware: this.hardware,
       activePreset: a.id, activePage: a.page, reason: a.reason, geometry: this.geometry, locked: this.locked,
       data: this.data(), error: this.error, trialEnds: this.trial?.ends || null, frame: this.sequence,
       previewPath: this.previewPath, widgetTypes: TYPES, channels: CHANNELS, theme: this.theme };
@@ -188,7 +188,7 @@ export class MarchyBar {
         ]) await run('hyprctl', ['dispatch', command]);
         return true;
       }
-      case 'preset.save': { this.validateFit(params.preset); const p = this.store.save(params.preset, revision); this.previewDraft = null; this.refresh(); return p; }
+      case 'preset.save': { this.validateFit(params.preset); const p = this.store.save(params.preset, revision); this.previewDraft = null; if (this.trial?.preset.id === p.id) this.revertTrial(); this.refresh(); return p; }
       case 'preset.create': { const p = this.store.create(params.name || 'Untitled preset', params.from, revision); this.refresh(); return p; }
       case 'preset.delete': try { this.store.delete(params.id, params.replacement, revision); return true; } finally { this.refresh(); }
       case 'preset.restore': this.store.restore(params.id, revision); this.refresh(); return true;
@@ -230,6 +230,11 @@ export class MarchyBar {
         if (typeof params.dimmed === 'boolean' && typeof params.off === 'boolean') this.setIdle(params.dimmed, params.off);
         return true;
       }
+      case 'hardware.refresh':
+        // Setup can finish outside the editor, in a terminal. Never disturb a running device.
+        this.hardware = diagnose();
+        if (!this.device && !this.previewOnly && !this.locked && ['preview-only', 'wrong-kernel', 'setup-required', 'available'].includes(this.status)) this.status = this.hardware.status;
+        this.broadcastState(); return this.hardware;
       case 'hardware.enable': await this.enableHardware(); return true;
       case 'hardware.disable': await this.disableHardware(); return true;
       case 'diagnostics': return { ...diagnose(), node: process.version, protocol: PROTOCOL_VERSION, backend: VERSION, geometry: this.geometry, status: this.status, errors: this.store.errors, error: this.error };

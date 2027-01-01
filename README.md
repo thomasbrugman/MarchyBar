@@ -2,60 +2,57 @@
 
 Your Touch Bar, at home in Omarchy.
 
-MarchyBar is a native Omarchy shell plugin for Intel T2 MacBook Pro computers. It combines an editable Touch Bar with live controls, automatic app layouts, and an Omarchy-themed preset editor.
+MarchyBar is a native Omarchy shell plugin for Intel T2 MacBook Pro computers. It combines an editable Touch Bar with live controls, automatic app layouts, and an Omarchy-themed editor.
 
 **Compatibility target:** Omarchy 4.6.3 on Linux, with the T2 kernel (`linux-t2`) and `appletbdrm`. MarchyBar refuses hardware enablement with a recovery hint when a supported model boots any other kernel. Targets MacBookPro15,1–15,4 and MacBookPro16,1–16,4. Both 2170×60 and 2008×60 logical panels are supported; the renderer discovers actual DRM geometry and input ranges.
 
-Omarchy 4.6.3 has been reviewed against its source, but has not been run on a T2 Mac for this update. MarchyBar is not a macOS app: its renderer, preview backend and hardware integration rely on Linux APIs rather than AppKit or the macOS Touch Bar simulator. See [validation](docs/VALIDATION.md) for the test and hardware coverage.
+The editor and bar panel have been run in the Omarchy 4.6.3 shell without a T2 Mac; this update has not been run on a physical Touch Bar. MarchyBar is not a macOS app: its renderer, preview backend and hardware integration rely on Linux APIs rather than AppKit or the macOS Touch Bar simulator. See [validation](docs/VALIDATION.md) for the test and hardware coverage.
 
-![MarchyBar native preset editor](preview.png)
+![MarchyBar layout editor](preview.png)
 
 ## What you get
 
-- Six editable presets: Everyday, Focus, Media, Developer, Browser, and Classic.
-- A refreshed, theme-aware editor: a connection status pill, segmented tabs, card surfaces, a framed live Touch Bar preview, a focused widget inspector, and one action bar for Undo, Redo, Reset, Try 20s, Save and Apply.
-- A refined Touch Bar look: hairline widget borders, pill slider tracks with a haloed knob, rounded meter bars, media progress and transport buttons, and an accented active workspace.
+- Six layouts to start from: Everyday, Focus, Media, Developer, Browser, and Classic.
+- An editor where you work on the Touch Bar itself: click a widget to change it, drag to move or resize it. The strip is drawn by the same renderer as the real one.
+- A quick panel in the Omarchy bar to switch layouts, set the brightness and turn the Touch Bar on or off.
+- Layouts that change with the app you are using.
 - Live media transport and seeking, workspaces, battery, clock, CPU, memory, and focused-app information.
 - Continuous volume, display brightness, keyboard brightness, and Touch Bar brightness sliders.
-- Ordered application rules with wildcard matching and optional window-title filters.
-- Preset creation, duplication, renaming, deletion, factory restoration, and JSON import/export.
-- Pages, a held-Fn page, adjustable widget widths, drag reordering, keyboard-accessible move buttons, undo/redo, and stale-edit protection.
-- A preview rendered by the physical device renderer, plus a 20-second trial with automatic rollback.
-- Current Omarchy theme colors, font, control styling, and corners.
+- Buttons with icons that press keys, open apps or run commands.
+- Pages, a held-Fn page, undo and redo, import and export, and a 20-second try-out with automatic rollback.
+- Your Omarchy theme's colors, font and corners, in the editor and on the Touch Bar.
 - Temporary device access, original firmware controls while locked/disabled, and suspend coordination without unloading the T2 bridge.
 
 ## Install
 
 Start with a working T2 Linux installation of Omarchy. MarchyBar does not replace your kernel or install Apple firmware.
 
-Install dependencies from Arch repositories:
+1. Add the plugin:
 
-```sh
-omarchy pkg add nodejs npm base-devel pkgconf cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse
-```
+   ```sh
+   omarchy plugin add https://github.com/thomasbrugman/MarchyBar --enable
+   ```
 
-Node 22.22.2, 24.15.0, or 26 and later is required; an existing compatible Node installation also works. Omarchy supplies Quickshell, Hyprland, systemd, and the native shell controls.
+2. Right-click the MarchyBar icon in the Omarchy bar to open the editor, and choose **Set up**.
 
-Install MarchyBar:
+Setup opens a terminal, does the rest and turns the Touch Bar on. It asks for your password to install packages, and once more to give MarchyBar access to the Touch Bar. You can run the same setup with `marchybar install`, and it is safe to run again. The first start also builds a small native renderer in your user cache, which can take a few minutes.
 
-```sh
-omarchy plugin add https://github.com/thomasbrugman/MarchyBar --enable
-```
+On a computer without a supported Touch Bar, setup only installs the packages the editor needs. An existing `tiny-dfr` or `touchbard` process must be stopped before MarchyBar can use the Touch Bar.
 
-The current release is **v1.2.0**. See [releases](https://github.com/thomasbrugman/MarchyBar/releases) for changes.
+You get the latest release, not work in progress: Omarchy installs from the `release` branch, which only moves when a tagged version has passed every check. See [releases](https://github.com/thomasbrugman/MarchyBar/releases) for changes.
 
-Click **▰** in the Omarchy bar. The first launch builds a small native renderer in your user cache; subsequent launches reuse it. Install the trusted system package described below, then open **Device → Set up Touch Bar**, authenticate the device configuration, and enable the bar. An existing `tiny-dfr` or `touchbard` process must be stopped before enabling MarchyBar.
+### What setup does
 
-### Install the protected system helper
+1. Installs missing packages from the Arch repositories: `git nodejs npm base-devel pkgconf cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse`. MarchyBar needs Node 22.22.2, 24.15.0, or 26 and later.
+2. Builds and installs the `marchybar-system` package, which holds the only part of MarchyBar that runs as root.
+3. Installs the device helper from that package and starts it.
+4. Turns the Touch Bar on.
 
-The plugin cannot bootstrap privileged code from its user-writable checkout. An administrator must first install a matching, independently trusted `marchybar-system` package. No published signed binary package is provided yet. For a local build, obtain and review a separate source snapshot, review `packaging/PKGBUILD` and its inputs, then build as an ordinary user:
+The system package is not built from the plugin folder, because programs running as you can change that folder. Setup downloads one fixed commit of this repository, named in [`bin/install.sh`](bin/install.sh), into a new folder. It stops if the commit or the helper's checksum differs from what this version expects. `makepkg` then checks every file, and `pacman` asks before it installs.
 
-```sh
-cd packaging
-makepkg
-```
+This protects against a changed download, not against a program that already controls your account: such a program could also change the setup script. If that matters to you, or someone else administers the computer, review `packaging/` at that commit, build it with `makepkg` from your own copy, and install it with `pacman -U`. Setup then finds the package and skips that step.
 
-Have the administrator install the reviewed package with `pacman -U /path/to/marchybar-system-1.2.0-1-any.pkg.tar.zst`. Do not use the live plugin checkout as a trusted source or run its installer with sudo/pkexec. Local checksums bind the reviewed inputs; they do not authenticate an untrusted download or protect a compromised build session.
+### The protected system helper
 
 The package installs root-owned files under `/usr/lib/marchybar-system/` and a dedicated policy at `/usr/share/polkit-1/actions/org.marchybar.system.policy`. Package installation does not start the service. Setup accepts only `setup` or `remove`, checks the helper's canonical path, ownership, mode and SHA-256 before calling `/usr/bin/pkexec`, and requires fresh administrator authentication for an active session. The protected helper verifies its fixed payload hashes and never reads code from the plugin checkout. Python runs in isolated mode and the privileged shell receives a fixed environment.
 
@@ -69,25 +66,28 @@ The renderer and all user actions run as your desktop user. The helper authentic
 
 ## Use
 
-Select a preset to edit it. Changes stay in a draft until **Save**. **Always use** pins the saved preset; **Automatic** resumes app matching. Rules are evaluated from top to bottom, then the default preset is used. Editing the layout preserves the last app context so opening the editor doesn't change the layout under your cursor.
+**In the bar.** Click the MarchyBar icon to switch layouts, change the Touch Bar's brightness or turn it off. Right-click it to open the editor. The Touch Bar's rightmost menu button opens the editor too. Esc remains at the left on models without a physical Escape key.
 
-**Import preset…** loads a `.json` preset file exported by MarchyBar (or shared by someone else), and **Export preset…** saves the last saved version of this preset as a `.json` file. An imported preset can contain buttons that run commands, so only import files you trust.
+**Layouts.** Pick a layout at the top and the Touch Bar below it is the one you are editing. Each tile under the strip is a widget:
 
-In **App rules**, pick the app from the list of installed applications and open windows, choose the preset it should show, and optionally narrow it by window title. **Custom pattern…** accepts the `*`, `?` and `|` pattern syntax for advanced rules. **+ Add rule** starts with **Any app** (`*`) and the Everyday preset. Rules run from top to bottom and the first matching rule wins.
+- Click a tile to change it in the panel below. Drag it to move it, or drag its right edge to resize it. The arrow buttons and the width slider do the same from the keyboard.
+- **Add to this page** puts a new widget after the selected one. A page that is full says so; put more controls on another page.
+- **+** beside the page names adds a page. The **Page** menu renames or removes it, makes it the one shown first, or shows it while Fn is held.
+- **Save** (`Ctrl+S`) keeps your changes. Until then they are a draft, with undo and redo. **Try it** shows the draft on the real Touch Bar for 20 seconds without saving, then goes back by itself.
+- **Use this layout** shows the saved layout in every app. Turn **Switch with apps** back on to follow the app you are in.
+- The **⋯** menu duplicates, exports or deletes a layout. A layout that came with MarchyBar has **Restore original…** instead of delete. **New → Import from file…** loads a `.json` layout. An imported layout can contain buttons that run commands, so only import files you trust.
 
-Device brightness is shown as 0–100%; 0% turns the light off. Numeric settings are saved on Enter or when leaving the field, and live updates do not overwrite an edit.
+**Apps.** Choose an app and the layout it should show. Groups such as web browsers are built in, and installed apps are listed by name. If several rows match, the top one wins. The search button on a row narrows it to windows with a certain title, and **Custom pattern…** accepts the `*`, `?` and `|` syntax. **Every other app** sets the layout for the rest.
 
-Choose a page and click a widget in the preview or list. Drag across the preview to reorder, or use the arrow buttons. Width is a relative share of the space remaining after minimum touch-target widths. A page that cannot fit either supported geometry is rejected before saving. Put additional controls on another page. **Default page** is shown first when the preset activates; **When holding Fn** shows the alternate page. **Preview size** only changes the preview; the real panel size is detected automatically and remembered in settings.
+**Touch Bar.** Turn it on or off, set the brightness and choose when it dims and turns off. 0% turns the light off. On a Mac that isn't set up yet, this page shows what is missing and has the **Set up** button.
 
-**Try on Touch Bar** shows a draft on the real Touch Bar for 20 seconds and rolls back automatically. It never saves the draft. **Stop trial** ends the trial immediately. Closing with unsaved changes asks whether to discard them. **Reload** recovers from a stale-edit warning. **Restore original** resets a bundled preset to its factory version, and **Delete preset** removes a custom one.
+### What a button can do
 
-A button can send a key chord, control media, select a workspace/page/preset, launch a desktop app, or run an argument array. Commands execute directly without a shell. To intentionally use a shell, explicitly choose an argument array such as `["bash", "-lc", "your command"]`. Imported actions only run when activated; review actions from other people before using them.
+A button can press a key combination, open an app, control music, go to a workspace, show another page, switch layout, or run a command. It can do something else when held. To set a key combination, click the field and press the keys.
 
-For commands that open applications, select **Run independently** (`"detached": true`). MarchyBar starts the process without capturing output or waiting for it to exit; only process-start errors are reported. Other commands retain a 30-second timeout. The bundled Terminal button runs independently.
+Commands execute directly without a shell, so quotes group words but `|`, `>` and `$VAR` have no special meaning. To use a shell, run `bash -lc "your command"`. For commands that open an app, choose **Stays open**: MarchyBar then starts the process without waiting for it. Other commands stop after 30 seconds. Imported actions only run when activated.
 
-The Developer preset's Find and Save buttons send `Ctrl+F` and `Ctrl+S` to the focused application. These are editor shortcuts, not terminal search or save commands. At a Bash prompt, `Ctrl+F` moves forward one character and `Ctrl+S` may pause output; `Ctrl+Q` resumes it. Their behavior inside a terminal application depends on that application's bindings.
-
-A right click on the bar icon resumes Automatic mode. The Touch Bar's rightmost menu button opens the editor. Esc remains at the left on models without a physical Escape key.
+The Developer layout's Find and Save buttons send `Ctrl+F` and `Ctrl+S` to the focused application. These are editor shortcuts, not terminal commands. At a Bash prompt, `Ctrl+S` may pause output; `Ctrl+Q` resumes it.
 
 ## Command line
 
@@ -95,6 +95,7 @@ The installed entry point is `~/.config/omarchy/plugins/io.github.thomasbrugman.
 
 ```sh
 marchybar open
+marchybar install
 marchybar list
 marchybar apply media
 marchybar auto
@@ -122,11 +123,11 @@ $XDG_RUNTIME_DIR/marchybar/control.sock
 
 Bundled presets are immutable package files; editing one creates a user override. Restoring removes that override. Preset files are written atomically. Invalid files remain on disk and are reported rather than silently overwritten. Changes made externally take effect when the backend restarts.
 
-Use **Device → Update MarchyBar** or `marchybar update` for repository updates. `marchybar update --with-omarchy` updates and reloads MarchyBar, then runs the standard Omarchy system updater. This order finishes the plugin update before Omarchy can offer a reboot. Both use Omarchy's existing update commands and confirmations. The editor launches an independent terminal so shell restarts do not interrupt the workflow. Save any drafts before updating. The editor closes when you start; wait for updates to finish before editing again.
+Use **Touch Bar → Update** or `marchybar update` for repository updates. `marchybar update --with-omarchy` updates and reloads MarchyBar, then runs the standard Omarchy system updater. This order finishes the plugin update before Omarchy can offer a reboot. Both use Omarchy's existing update commands and confirmations. The editor launches an independent terminal so shell restarts do not interrupt the workflow. Save any drafts before updating. The editor closes when you start; wait for updates to finish before editing again.
 
 When the plugin revision changes, MarchyBar restarts the shell to load the new code. An enabled Touch Bar returns after the session unlocks; an intentionally disabled bar stays disabled. If the shell cannot restart, the updater reports the pending restart and the command to run after unlocking. A failed plugin update or restart stops the combined workflow. Omarchy may restart the shell again or offer a reboot. Updates run directly through `omarchy plugin update` still need a shell restart to replace MarchyBar's retained service.
 
-If a release changes the device helper, have the administrator install the matching reviewed system package, then run **Set up Touch Bar** again. Mismatched helper hashes fail closed. Updates never install privileged helper files automatically. The source, preset, and control protocol versions are explicit.
+If a release changes the device helper, run `marchybar install` again. Mismatched helper hashes fail closed. Updates never install privileged helper files automatically. The source, preset, and control protocol versions are explicit.
 
 ## Upgrading from a version that used the old plugin ID
 
@@ -151,9 +152,14 @@ marchybar uninstall-system
 omarchy plugin remove io.github.thomasbrugman.marchybar --yes
 ```
 
-After `uninstall-system` succeeds, the administrator may remove `marchybar-system` with the package manager. Keep the package installed until device cleanup succeeds.
+After `uninstall-system` succeeds, remove the system package with `sudo pacman -R marchybar-system`. Keep it installed until then.
 
-User presets are deliberately retained. Remove `~/.config/marchybar` separately only if you want to erase them.
+These stay behind, and you can delete them yourself:
+
+- `~/.config/marchybar`: your layouts, app rules and settings.
+- `~/.local/state/marchybar`: a backup of the last working configuration.
+- `~/.cache/marchybar`: the built renderer.
+- The packages that setup installed, because other programs may use them.
 
 ## Development
 
@@ -163,6 +169,7 @@ npm run build
 npm test
 python tests/broker_test.py
 python tests/system_action_test.py
+python tests/install_test.py
 tests/test-qml.sh
 # Standalone clipboard regressions (requires PySide6==6.12.0):
 python tests/qml/clipboard.py

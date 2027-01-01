@@ -30,8 +30,8 @@ PY
     mkdir -p "$staging_dir"
     trap 'rm -rf -- "$staging_dir"' EXIT
     echo "Preparing MarchyBar's renderer…" >&2
-    pkg-config --exists cairo libdrm pangocairo librsvg-2.0 || {
-      echo "Missing build libraries. See README.md → Install." >&2; exit 1;
+    type npm node make c++ pkg-config >/dev/null 2>&1 && pkg-config --exists cairo libdrm pangocairo librsvg-2.0 || {
+      echo "Missing packages. Run setup to install them." >&2; exit 1;
     }
     cp "$MARCHYBAR_ROOT/package.json" "$MARCHYBAR_ROOT/package-lock.json" "$MARCHYBAR_ROOT/binding.gyp" "$staging_dir/"
     cp -R "$MARCHYBAR_ROOT/native" "$staging_dir/"
@@ -52,6 +52,7 @@ case "$action" in
   daemon) prepare; exec node "$MARCHYBAR_ROOT/backend/server.mjs" "$@" ;;
   preview) prepare; exec node "$MARCHYBAR_ROOT/backend/server.mjs" --preview "$@" ;;
   open) exec omarchy-shell shell summon io.github.thomasbrugman.marchybar '{}' ;;
+  install) exec /bin/bash "$MARCHYBAR_ROOT/bin/install.sh" "$@" ;;
   setup) exec /usr/bin/python3 -I "$MARCHYBAR_ROOT/bin/system-action.py" setup "$@" ;;
   update) exec /bin/bash "$MARCHYBAR_ROOT/bin/update.sh" "$@" ;;
   uninstall-system) exec /usr/bin/python3 -I "$MARCHYBAR_ROOT/bin/system-action.py" remove "$@" ;;
@@ -63,7 +64,8 @@ MarchyBar — native Omarchy Touch Bar configuration
   marchybar prepare                  Build the isolated native renderer cache
   marchybar daemon                   Run the session backend
   marchybar preview [--socket PATH]   Run without touching hardware
-  marchybar setup                    Install the privileged device helper
+  marchybar install                  Set up everything MarchyBar needs, step by step
+  marchybar setup                    Install the device helper from the system package
   marchybar update [--with-omarchy]   Update MarchyBar, optionally Omarchy too
   marchybar status                   Show status and active preset
   marchybar list                     List presets

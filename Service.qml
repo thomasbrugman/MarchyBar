@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 
 Item {
   id: root
@@ -58,7 +59,7 @@ Item {
       }
       else if (msg.id !== undefined) {
         var entry = pending[msg.id] || {}; var callback = entry.callback
-        var quiet = ["heartbeat","theme","preview","hello","get","editor.present"].includes(entry.method)
+        var quiet = ["heartbeat","theme","preview","preview.close","apps.list","hardware.refresh","hello","get","editor.present"].includes(entry.method)
         delete pending[msg.id]
         if (!msg.ok && !quiet) { error = msg.error; responseError(error) }
         else if (msg.ok && !quiet) error = ""
@@ -73,21 +74,21 @@ Item {
   }
   function pushTheme() {
     if (!connected) return
-    request("theme", { background: String(Color.background), foreground: String(Color.foreground), accent: String(Color.accent),
-      muted: String(Color.muted), urgent: String(Color.urgent), selected: String(Qt.tint(Color.background, Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.14))),
+    request("theme", { background: String(Commons.Color.background), foreground: String(Commons.Color.foreground), accent: String(Commons.Color.accent),
+      muted: String(Commons.Color.muted), urgent: String(Commons.Color.urgent), selected: String(Qt.tint(Commons.Color.background, Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.14))),
       fontFamily: Style.font.family, radius: Style.cornerRadius })
   }
   function startBackend() {
     if (pluginRoot && !daemon.running && !connected) daemon.running = true
   }
-  function setupSystem() { setup.running = true }
-  function updateSystem(withOmarchy) {
-    // The terminal must outlive this service when the update restarts the shell.
-    var command = ["setsid", "uwsm-app", "--", "xdg-terminal-exec", "--app-id=org.omarchy.terminal", "--title=MarchyBar Update", "-e",
-      "/bin/bash", "-c", '/bin/bash "$@"; status=$?; read -r -p "Press Enter to close."; exit "$status"',
-      "marchybar-update", root.pluginRoot + "/bin/marchybar", "update"]
-    if (withOmarchy) command.push("--with-omarchy")
-    Quickshell.execDetached(command)
+  readonly property bool missingPackages: !connected && /^Missing packages/.test(error)
+  function setupSystem() { runInTerminal("MarchyBar Setup", ["install"]) }
+  // The terminal must outlive this service when an update restarts the shell.
+  function updateSystem(withOmarchy) { runInTerminal("MarchyBar Update", withOmarchy ? ["update", "--with-omarchy"] : ["update"]) }
+  function runInTerminal(title, args) {
+    Quickshell.execDetached(["setsid", "uwsm-app", "--", "xdg-terminal-exec", "--app-id=org.omarchy.terminal", "--title=" + title, "-e",
+      "/bin/bash", "-c", '/bin/bash "$@"; status=$?; echo; read -r -p "Press Enter to close."; exit "$status"',
+      "marchybar-terminal", root.pluginRoot + "/bin/marchybar"].concat(args))
   }
 
   Process {
@@ -95,15 +96,6 @@ Item {
     command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "daemon"]
     stderr: SplitParser { onRead: data => { root.buildMessage = data; if (/Error|failed|Missing/.test(data)) root.error = data } }
     onExited: function(exitCode) { if (exitCode !== 0 && !root.connected) root.error = root.buildMessage }
-  }
-  Process {
-    id: setup
-    command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "setup"]
-    stderr: SplitParser { onRead: data => { root.buildMessage = data } }
-    onExited: function(exitCode) {
-      if (exitCode === 0) root.request("hardware.enable", {})
-      else root.error = "Setup did not finish. " + root.buildMessage
-    }
   }
   Component {
     id: socketComponent
@@ -120,7 +112,7 @@ Item {
   IdleMonitor { id: offMonitor; enabled: Number(root.snapshot.settings.offAfter || 0) > 0; timeout: Number(root.snapshot.settings.offAfter || 60); respectInhibitors: true; onIsIdleChanged: root.heartbeat() }
   Timer { interval: 1500; repeat: true; running: true; onTriggered: { if (!root.connected) { root.reconnect(); root.startBackend() } else root.heartbeat() } }
   Connections { target: root.lockService; function onLockedChanged() { root.heartbeat() } }
-  Connections { target: Color; function onBackgroundChanged() { themeDebounce.restart() } function onForegroundChanged() { themeDebounce.restart() } function onAccentChanged() { themeDebounce.restart() } }
+  Connections { target: Commons.Color; function onBackgroundChanged() { themeDebounce.restart() } function onForegroundChanged() { themeDebounce.restart() } function onAccentChanged() { themeDebounce.restart() } }
   Connections { target: Style; function onFontFamilyChanged() { themeDebounce.restart() } function onCornerRadiusChanged() { themeDebounce.restart() } }
   Timer { id: themeDebounce; interval: 100; onTriggered: root.pushTheme() }
   onManifestChanged: Qt.callLater(startBackend)
