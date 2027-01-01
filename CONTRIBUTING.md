@@ -28,9 +28,11 @@ The preset `schemaVersion` and control `protocolVersion` are independent integer
 ### Publishing a release
 
 1. On `main`, give the changes in `CHANGELOG.md` a section for the new version, bump the version and commit.
-2. Tag that commit `vX.Y.Z` and push the tag.
+2. On GitHub, [draft a new release](https://github.com/thomasbrugman/MarchyBar/releases/new?target=main&prerelease=1). Create the tag `vX.Y.Z`, keep `main` as the target and **Set as a pre-release** ticked, and publish it. GitHub suggests `release` as the target if you start from another page, and the workflow refuses that.
 
-The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests and runs Omarchy's own plugin validator. Only if all of that passes does it move `release` to the tagged commit and create the GitHub release. If something fails, `release` stays where it is: fix it on `main` and tag a new version.
+Pushing the tag `vX.Y.Z` from a terminal works too. The workflow then creates the GitHub release itself.
+
+The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests and runs Omarchy's own plugin validator. Only if all of that passes does it move `release` to the tagged commit and mark the GitHub release as the latest one. If something fails, `release` stays where it is and the GitHub release stays a pre-release: fix it on `main` and tag a new version.
 
 ### Marketplace verification
 
