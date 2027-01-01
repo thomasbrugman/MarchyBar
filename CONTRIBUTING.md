@@ -32,7 +32,7 @@ The preset `schemaVersion` and control `protocolVersion` are independent integer
 
 Pushing the tag `vX.Y.Z` from a terminal works too. The workflow then creates the GitHub release itself.
 
-The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests and runs Omarchy's own plugin validator. It then builds `marchybar-system`, signs it, checks the signature and attaches both files to the GitHub release. Only if all of that passes does it move `release` to the tagged commit and mark the GitHub release as the latest one. If something fails, `release` stays where it is and the GitHub release stays a pre-release: fix it on `main` and tag a new version.
+The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests and runs Omarchy's own plugin validator. It then builds `marchybar-system` and the renderer, signs them, checks the signatures and attaches the files to the GitHub release. Only if all of that passes does it move `release` to the tagged commit and mark the GitHub release as the latest one. If something fails, `release` stays where it is and the GitHub release stays a pre-release: fix it on `main` and tag a new version.
 
 ### Marketplace verification
 
@@ -40,11 +40,15 @@ The Omarchy marketplace verifies one exact commit, which has to be the current h
 
 After a release, copy the full commit from the workflow's summary and open the marketplace's [verification form](https://github.com/omacom/omarchy-plugin-marketplace/issues/new?template=verify-plugin.yml) with **Verify and publish a newer upstream commit**. While MarchyBar is not listed under its current plugin ID, edit its open [submission](https://github.com/omacom/omarchy-plugin-marketplace/issues/16013) instead, which starts the checks again. Don't release again until the marketplace is done, because a new commit makes the request out of date.
 
-The marketplace will ask for a manual review: setup installs packages, downloads the system package and asks for a password. The package is built from this repository, and `bin/install.sh` pins both its source commit and its checksum.
+The marketplace will ask for a manual review: setup installs packages, downloads the renderer and the system package, and asks for a password. Both are built from this repository. `bin/marchybar` and `bin/install.sh` pin their sources and checksums.
+
+### The ready-made renderer
+
+`bin/marchybar` names the checksum of the ready-made renderer and a hash of the sources it is built from. When you change `native/src`, `binding.gyp`, the npm packages or `scripts/build-renderer.sh`, run `scripts/build-renderer.sh FOLDER` with Docker, and copy the two values it prints into `bin/marchybar`. Checks fail until they agree. Until you do, MarchyBar compiles changed sources itself.
 
 ### The signature
 
-There is no signing key to keep or renew. The release workflow signs with its own GitHub identity ([artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)), and setup accepts only packages signed by `.github/workflows/release.yml` in this repository, for the tag it is installing. Renaming that file or the repository therefore breaks setup until `bin/install.sh` is changed too.
+There is no signing key to keep or renew. The release workflow signs with its own GitHub identity ([artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations)), and setup accepts only files signed by `.github/workflows/release.yml` in this repository, for the tag it is installing. Renaming that file or the repository therefore breaks setup until `bin/install.sh` is changed too.
 
 ## Local checks
 

@@ -1,6 +1,24 @@
 #!/bin/bash
 set -euo pipefail
 MARCHYBAR_ROOT=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)
+# The ready-made renderer, attached to every release and built from native/src and binding.gyp
+# with this combined hash. Change these together: see CONTRIBUTING.md.
+RENDERER=marchybar-renderer-x86_64.node
+RENDERER_SHA256=b17dc56dafa6c755a2badbf45ad02281a598cc5053ff0e33fd545d8c855e42e5
+RENDERER_SOURCE=2fa81220fe5b9cb1d2a0b6b134468eba3f35f930099d01c9267a967977d08d8e
+
+# Put the ready-made renderer in the current folder, if this computer can use it. It is never
+# used for changed sources, and only after its checksum, its signature and a test load.
+ready_made_renderer() {
+  [[ $(uname -m) == x86_64 ]] && type curl gh node >/dev/null 2>&1 || return 1
+  [[ $(LC_ALL=C; cat "$MARCHYBAR_ROOT"/native/src/* "$MARCHYBAR_ROOT/binding.gyp" | sha256sum) == "$RENDERER_SOURCE  -" ]] || return 1
+  # shellcheck source=bin/release-file.sh
+  source "$MARCHYBAR_ROOT/bin/release-file.sh"
+  release_file "$MARCHYBAR_ROOT" "$RENDERER" "$RENDERER_SHA256" || return 1
+  node -e 'require(require("node:path").resolve(process.argv[1]))' "$RENDERER" 2>/dev/null || {
+    echo 'The ready-made renderer does not run on this computer.' >&2; return 1;
+  }
+}
 
 prepare() {
   if [[ -f "$MARCHYBAR_ROOT/build/Release/drm_backend.node" ]]; then
@@ -30,8 +48,21 @@ PY
     mkdir -p "$staging_dir"
     trap 'rm -rf -- "$staging_dir"' EXIT
     echo "Preparing MarchyBar's renderer…" >&2
+    # The shell starts the daemon again every few seconds, so it waits 10 minutes after a download
+    # that did not work. Setup always tries.
+    local tried="$build_dir/.download-tried"
+    if [[ $action == prepare || -z $(find "$tried" -mmin -10 2>/dev/null) ]]; then
+      if (cd "$staging_dir" && ready_made_renderer); then
+        rm -rf -- "$build_dir/build"
+        mkdir -p "$build_dir/build/Release"
+        mv -- "$staging_dir/$RENDERER" "$MARCHYBAR_NATIVE_PATH"
+        touch "$build_dir/.complete"
+        exit 0
+      fi
+      ! type gh >/dev/null 2>&1 || touch "$tried"
+    fi
     type npm node make c++ pkg-config >/dev/null 2>&1 && pkg-config --exists cairo libdrm pangocairo librsvg-2.0 || {
-      echo "Missing packages. Run setup to install them." >&2; exit 1;
+      echo "Missing packages. Run setup to install them." >&2; exit 3;
     }
     cp "$MARCHYBAR_ROOT/package.json" "$MARCHYBAR_ROOT/package-lock.json" "$MARCHYBAR_ROOT/binding.gyp" "$staging_dir/"
     cp -R "$MARCHYBAR_ROOT/native" "$staging_dir/"
@@ -61,7 +92,7 @@ case "$action" in
 MarchyBar — native Omarchy Touch Bar configuration
 
   marchybar open                     Open the native preset editor
-  marchybar prepare                  Build the isolated native renderer cache
+  marchybar prepare                  Get the renderer ready: download it, or build it
   marchybar daemon                   Run the session backend
   marchybar preview [--socket PATH]   Run without touching hardware
   marchybar install                  Set up everything MarchyBar needs, step by step

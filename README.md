@@ -35,7 +35,7 @@ Start with a working T2 Linux installation of Omarchy. MarchyBar does not replac
 
 2. Right-click the MarchyBar icon in the Omarchy bar to open the editor, and choose **Set up**.
 
-Setup opens a terminal, does the rest and turns the Touch Bar on. It asks for your password to install packages, and once more to give MarchyBar access to the Touch Bar. You can run the same setup with `marchybar install`, and it is safe to run again. The first start also builds a small native renderer in your user cache, which can take a few minutes.
+Setup opens a terminal, does the rest and turns the Touch Bar on. It asks for your password to install packages, and once more to give MarchyBar access to the Touch Bar. You can run the same setup with `marchybar install`, and it is safe to run again.
 
 On a computer without a supported Touch Bar, setup only installs the packages the editor needs. An existing `tiny-dfr` or `touchbard` process must be stopped before MarchyBar can use the Touch Bar.
 
@@ -43,14 +43,17 @@ You get the latest release, not work in progress: Omarchy installs from the `rel
 
 ### What setup does
 
-1. Installs missing packages from the Arch repositories: `git nodejs npm base-devel pkgconf cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse`. MarchyBar needs Node 22.22.2, 24.15.0, or 26 and later.
-2. Downloads and installs the signed `marchybar-system` package, which holds the only part of MarchyBar that runs as root. Setup also installs `github-cli` to check the signature. You don't need a GitHub account.
-3. Installs the device helper from that package and starts it.
-4. Turns the Touch Bar on.
+1. Installs missing packages from the Arch repositories: `git nodejs github-cli cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse`. MarchyBar needs Node 22.22.2, 24.15.0, or 26 and later.
+2. Downloads the signed renderer, the part that draws the Touch Bar, into `~/.cache/marchybar`. It runs as you.
+3. Downloads and installs the signed `marchybar-system` package, which holds the only part of MarchyBar that runs as root.
+4. Installs the device helper from that package and starts it.
+5. Turns the Touch Bar on.
 
 The system package does not come from the plugin folder, because programs running as you can change that folder. It is attached to each [release](https://github.com/thomasbrugman/MarchyBar/releases), built by GitHub from one fixed commit named in [`bin/install.sh`](bin/install.sh). Setup stops if the download's checksum differs from what this version expects, or if it was not signed by this repository's release workflow for this release. `pacman` then asks before it installs.
 
-The signature is a [GitHub artifact attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations). To check a package you downloaded yourself, run this in the folder with both files from the release:
+Both downloads are checked with `github-cli`, which doesn't need a GitHub account for this. If the ready-made renderer can't be downloaded, checked or loaded, setup installs `npm base-devel pkgconf` and builds it from the source in the plugin folder, which can take a few minutes. After an update that changes the renderer, MarchyBar downloads the new one when it starts.
+
+The signature is a [GitHub artifact attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations). To check a system package you downloaded yourself, run this in the folder with both files from the release:
 
 ```sh
 gh attestation verify marchybar-system-*.pkg.tar.zst --bundle marchybar-system-*.sigstore.json \
