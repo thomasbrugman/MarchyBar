@@ -1,7 +1,7 @@
 """Qt 6.12 regressions; run with PySide6 and QT_QPA_PLATFORM=offscreen.
 
 The theme stub supplies the same Controls.TextField base as Omarchy's Ui field.
-The actual product KeyboardField and SettingNumber are loaded without hardware.
+The actual product KeyboardField and DraftField are loaded without hardware.
 """
 import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
@@ -36,7 +36,8 @@ class ClipboardTests(unittest.TestCase):
         ui.mkdir(parents=True)
         (ui / 'qmldir').write_text('module qs.Ui\nTextField 1.0 TextField.qml\n')
         (ui / 'TextField.qml').write_text('import QtQuick\nimport QtQuick.Controls\nTextField { property color accent: "blue"; property color foreground: "black" }')
-        for name in ['KeyboardField.qml', 'SettingNumber.qml']:
+        (self.path / 'editor').mkdir()
+        for name in ['KeyboardField.qml', 'editor/DraftField.qml']:
             (self.path / name).write_bytes((ROOT / name).read_bytes())
         for n in range(1, 3):
             (self.path / f"Harness{n}.qml").touch()
@@ -118,20 +119,30 @@ class ClipboardTests(unittest.TestCase):
         self.assertTrue(f.property('readOnly'))
 
     def test_numeric_validation_and_commit(self):
-        f = self.load('import QtQuick\nSettingNumber { width: 300; height: 40; savedValue: 50; minimum: 0; maximum: 100 }')
-        commits = []
-        f.committed.connect(lambda value, complete: commits.append(value))
+        f = self.load('''import QtQuick
+import "editor"
+DraftField {
+    width: 300; height: 40; text: "50"
+    validator: IntValidator { bottom: 0; top: 100 }
+    property int saved: -1
+    property int refusals: 0
+    applyValue: value => saved = Number(value)
+    editor: QtObject { property var pendingFields: []; function notify(message, bad) { refusals++ } }
+}''')
         QTest.keyClick(self.view, Qt.Key_A, Qt.ControlModifier)
         self.type_text('75')
         self.assertEqual(f.property('text'), '75')
         self.assertTrue(f.property('acceptableInput'))
+        self.assertTrue(f.property('pendingEdit'))
         QTest.keyClick(self.view, Qt.Key_Return)
-        self.assertEqual(commits, [75])
+        self.assertEqual(f.property('saved'), 75)
+        self.assertFalse(f.property('pendingEdit'))
         QTest.keyClick(self.view, Qt.Key_A, Qt.ControlModifier)
         self.type_text('101')
         self.assertFalse(f.property('acceptableInput'))
-        QTest.keyClick(self.view, Qt.Key_Return)
-        self.assertEqual(commits, [75])
+        f.commitEdit()
+        self.assertEqual(f.property('saved'), 75)
+        self.assertEqual(f.property('refusals'), 1)
         data = self.offer()
         self.assertEqual(data.probes, 0)
 
@@ -153,8 +164,12 @@ class ClipboardTests(unittest.TestCase):
         self.assertTrue(finished)
 
     def test_all_product_fields_use_safe_base(self):
-        self.assertNotIn('Ui.TextField {', (ROOT / 'Editor.qml').read_text())
-        self.assertNotIn('Ui.TextField {', (ROOT / 'SettingNumber.qml').read_text())
+        for path in [*ROOT.glob('*.qml'), *(ROOT / 'editor').glob('*.qml')]:
+            if path.name == 'KeyboardField.qml':
+                continue
+            with self.subTest(path=path.name):
+                # Omarchy's SearchableDropdown has an editable field of its own.
+                self.assertNotRegex(path.read_text(), r'\b(TextField|TextInput|TextEdit|TextArea|SearchableDropdown)\s*\{')
 
 if __name__ == '__main__':
     print('Qt', qVersion())

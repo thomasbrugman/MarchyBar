@@ -2,6 +2,13 @@
 
 Snapshot: 29 December 2026. This is a working first implementation, not a claim that eight physical machines were tested.
 
+## Editor rebuild — 1 January 2027
+
+- **Run in the Omarchy 4.6.3 shell.** The plugin was loaded by Omarchy's own shell (Quickshell 0.3.2, Qt 6.12.1, software rendering) in a headless Sway session, with `hyprctl` stubbed. The editor, bar panel, menus, dialogs, drag to reorder, key recording, saving and trying were used with a virtual mouse and keyboard, in a dark and a light theme, with square and round corners, and at 980×680. "Touch Bar on" and the setup steps were shown by faking the hardware report.
+- **Color fix.** On this setup the 1.2.0 editor lost its theme colors, and `tests/test-qml.sh` failed with "Unable to assign [undefined] to QColor". Qt 6.12's `Color` type shadows the palette; qualified imports fix it.
+- **Automated run.** `npm test` 144 passed; `tests/broker_test.py` 46, `tests/setup_test.py` and `tests/system_action_test.py` 9 passed; `tests/test-qml.sh` passed, with 66 regressions; `tests/qml/clipboard.py` passed.
+- **Not tested.** A physical Touch Bar, a Hyprland session, and the setup steps with a real system package.
+
 ## Omarchy 4.6.0–4.6.3 review — 29 December 2026
 
 No T2 Mac was available for this review. Findings come from reading the Omarchy v4.6.3 source and from running the hardware-free test suites.

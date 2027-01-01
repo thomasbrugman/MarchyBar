@@ -33,108 +33,131 @@ export function layout(preset, pageId, geometry) {
   return { page, boxes, escapeWidth, menuX: width - menuWidth, menuWidth, width, height };
 }
 
+// Nerd Font (Material Design) glyphs. Omarchy's monospace font always carries them.
+const glyph = code => String.fromCodePoint(code);
+export const ICONS = {
+  volume: glyph(0xf057e), muted: glyph(0xf0581), brightness: glyph(0xf00df), keyboard: glyph(0xf030c), touchbar: glyph(0xf062e), seek: glyph(0xf0387),
+  battery: glyph(0xf0079), batteryHalf: glyph(0xf007e), batteryLow: glyph(0xf007b), charging: glyph(0xf0084), cpu: glyph(0xf0ee0), memory: glyph(0xf035b),
+  app: glyph(0xf08c6), music: glyph(0xf0387), previous: glyph(0xf04ae), play: glyph(0xf040a), pause: glyph(0xf03e4), next: glyph(0xf04ad), menu: glyph(0xf066a),
+};
+// The panel packs about 220 pixels into an inch, so 60 pixels is only 7 mm tall.
+// Small type is unreadable at arm's length. Sizes are points at 96 dpi, as Pango takes them.
+const TYPE = { icon: 30, title: 23, label: 21, small: 15 };
+// Omarchy themes a monospace family: an advance is 0.6 em, or 0.8 pixels a point.
+const advance = (value, size) => [...String(value)].length * size * 0.8;
+// Shrink rather than clip.
+const fitted = (value, width, size, smallest = TYPE.small) => Math.max(smallest, Math.min(size, Math.floor(width / Math.max(1, advance(value, 1)))));
+
 export function scene(preset, pageId, geometry, data = {}, theme = DEFAULT_THEME, interaction = {}) {
   const t = normalizeTheme(theme), l = layout(preset, pageId, geometry), commands = [], targets = [];
-  const H = l.height;
+  const H = l.height, inset = 1.5;
   const rect = (x, y, w, h, color, a = 1, radius = t.radius) => commands.push({ cmd: 'fill_rect', x, y, w, h, ...rgb(color), a, tl: radius, tr: radius, br: radius, bl: radius });
-  const stroke = (x, y, w, h, color, a = 1, lineWidth = 1, radius = t.radius) => commands.push({ cmd: 'stroke_rect', x, y, w, h, ...rgb(color), a, lineWidth, tl: radius, tr: radius, br: radius, bl: radius });
-  const text = (str, x, y, w, size = 17, color = t.foreground, align = 'center', bold = false) => commands.push({ cmd: 'text', text: safeText(str), x, y, ...rgb(color), a: 1, size, family: t.fontFamily, bold, italic: false, align, containerX: x, containerW: w, lineHeight: size * 1.3 });
+  const write = (str, x, w, { size = TYPE.label, y = (H - size * 1.3) / 2, color = t.foreground, a = 1, align = 'center', bold = false } = {}) => commands.push({ cmd: 'text', text: safeText(str), x, y, ...rgb(color), a, size, family: t.fontFamily, bold, italic: false, align, containerX: x, containerW: w, lineHeight: size * 1.3 });
+  const quiet = 0.62;
+  const key = (x, w, down = false, strength = 1) => rect(x + inset, 0, w - inset * 2, H, down ? t.accent : t.selected, down ? 0.45 : strength);
   const target = (box, extra) => targets.push({ x: box.x, y: box.y, w: box.w, h: box.h, widgetId: box.id, ...extra });
-  const meter = (box, name, value, barColor = t.accent) => {
-    text(value === null || value === undefined ? '—' : `${Math.round(value)}%`, box.x + 4, 5, box.w - 8, 20, t.foreground, 'center', true);
-    text(name, box.x + 4, 31, box.w - 8, 11, t.muted);
-    const trackX = box.x + 12, trackW = box.w - 24, trackY = H - 9;
-    rect(trackX, trackY, trackW, 4, t.foreground, 0.12, 2);
-    if (Number.isFinite(value) && value > 0) rect(trackX, trackY, Math.max(2, trackW * clamp(value, 0, 100) / 100), 4, barColor, 1, 2);
+  // Icon and text centered together; the text goes first when there is no room for both.
+  const pair = (box, icon, label, { size = TYPE.label, color = t.foreground, iconColor = color, bold = false } = {}) => {
+    const room = box.w - 16, gap = 8, iconW = 42;
+    if (icon && label && room - iconW - gap >= advance(label, TYPE.small)) {
+      const s = fitted(label, room - iconW - gap, size), total = iconW + gap + advance(label, s), x = box.x + (box.w - total) / 2;
+      write(icon, x, iconW, { size: TYPE.icon, color: iconColor });
+      write(label, x + iconW + gap, total - iconW - gap + 4, { size: s, color, bold, align: 'left' });
+    } else if (icon) write(icon, box.x, box.w, { size: TYPE.icon, color: iconColor });
+    else write(label, box.x + 6, box.w - 12, { size: fitted(label, box.w - 12, size), color, bold });
+  };
+  const meter = (box, icon, value, color = t.accent) => {
+    pair(box, icon, Number.isFinite(value) ? `${Math.round(value)}%` : '–', { size: TYPE.title, iconColor: color, bold: true });
   };
   commands.push({ cmd: 'clear', ...rgb(t.background) });
   if (l.escapeWidth) {
-    rect(0, 3, l.escapeWidth, H - 6, t.selected, 0.8);
-    stroke(0, 3, l.escapeWidth, H - 6, t.foreground, 0.12, 1);
-    text('esc', 0, 16, l.escapeWidth, 19);
+    key(0, l.escapeWidth, interaction.widgetId === '__escape');
+    write('esc', 0, l.escapeWidth);
     target({ id: '__escape', x: 0, y: 0, w: l.escapeWidth, h: H }, { kind: 'button', action: { type: 'key', key: 'Escape', modifiers: [] }, safeAtLock: true });
   }
   for (const b of l.boxes) {
     if (b.type === 'spacer') continue;
-    const down = interaction.widgetId === b.id;
-    rect(b.x, 3, b.w, H - 6, down ? t.accent : t.selected, down ? 0.32 : 0.58);
-    stroke(b.x, 3, b.w, H - 6, down ? t.accent : t.foreground, down ? 0.8 : 0.12, 1);
-    commands.push({ cmd: 'clip_push', x: b.x + 3, y: 0, w: b.w - 6, h: H, tl: 0, tr: 0, br: 0, bl: 0 });
+    const down = interaction.widgetId === b.id, readout = ['clock', 'battery', 'cpu', 'memory', 'app'].includes(b.type);
+    // Things you can press look like keys. Things you only read sit flat on the bar.
+    if (!readout) key(b.x, b.w, down && b.type === 'button');
+    commands.push({ cmd: 'clip_push', x: b.x + 2, y: 0, w: b.w - 4, h: H, tl: 0, tr: 0, br: 0, bl: 0 });
     switch (b.type) {
       case 'button':
-        if (b.icon) { text(b.icon, b.x + 5, 3, b.w - 10, 22); text(b.label || '', b.x + 5, 33, b.w - 10, 12, t.muted); }
-        else text(b.label || 'Button', b.x + 6, 18, b.w - 12, 17);
+        pair(b, b.icon, b.label || (b.icon ? '' : 'Button'));
         target(b, { kind: 'button', action: b.action, holdAction: b.holdAction });
         break;
       case 'slider': {
         const value = b.channel === 'touchbar' ? data.touchbar : b.channel === 'seek' ? (data.media?.length > 0 ? data.media.position / data.media.length * 100 : null) : data[b.channel];
-        const percent = Number.isFinite(value) ? clamp(value, 0, 100) : null;
-        const label = b.label || b.channel;
-        text(label, b.x + 13, 4, b.w - 58, 12, t.muted, 'left');
-        text(percent === null ? '—' : `${Math.round(percent)}%`, b.x + b.w - 60, 4, 45, 12, percent === null ? t.muted : t.foreground, 'right', true);
-        const trackX = b.x + 15, trackW = b.w - 30, trackY = 34, trackH = 10;
-        rect(trackX, trackY, trackW, trackH, t.foreground, 0.12, trackH / 2);
-        if (percent !== null) {
+        const percent = Number.isFinite(value) ? clamp(value, 0, 100) : null, enabled = percent !== null;
+        const icon = b.icon || (b.channel === 'volume' && (data.muted || percent === 0) ? ICONS.muted : ICONS[b.channel]);
+        const showValue = b.w >= 230, left = 72, right = showValue ? 88 : 28;
+        write(icon, b.x + 10, 44, { size: TYPE.icon, a: enabled ? 1 : 0.4 });
+        const trackX = b.x + left, trackW = b.w - left - right, trackH = 8, trackY = (H - trackH) / 2;
+        rect(trackX, trackY, trackW, trackH, t.foreground, 0.16, trackH / 2);
+        if (enabled) {
           const fillW = trackW * percent / 100;
           if (fillW > 0) rect(trackX, trackY, fillW, trackH, t.accent, 1, trackH / 2);
-          rect(trackX + fillW - 7, trackY - 5, 14, trackH + 10, t.foreground, 0.16, 7);
-          rect(trackX + fillW - 4, trackY - 6, 8, trackH + 12, t.foreground, 1, 4);
+          const knob = down ? 32 : 26;
+          rect(trackX + fillW - knob / 2, (H - knob) / 2, knob, knob, t.foreground, 1, knob / 2);
         }
-        target(b, { kind: 'slider', channel: b.channel, trackX, trackW, enabled: percent !== null });
+        if (showValue) write(enabled ? `${Math.round(percent)}%` : '–', b.x + b.w - 72, 60, { size: 20, a: quiet, align: 'right' });
+        target(b, { kind: 'slider', channel: b.channel, trackX, trackW, enabled });
         break;
       }
-      case 'clock':
-        text(data.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), b.x + 3, 5, b.w - 6, 22, t.foreground, 'center', true);
-        text(data.date || new Date().toLocaleDateString([], { weekday: 'short', day: 'numeric' }), b.x + 3, 32, b.w - 6, 12, t.muted);
+      case 'clock': {
+        const now = new Date(), time = data.time || now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        write(time, b.x + 3, b.w - 6, { size: fitted(time, b.w - 6, TYPE.title), y: 3, bold: true });
+        write(data.date || now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }), b.x + 3, b.w - 6, { size: TYPE.small, y: 34, a: quiet });
         break;
-      case 'battery': meter(b, data.charging ? 'Charging' : 'Battery', data.battery, !data.charging && Number.isFinite(data.battery) && data.battery <= 20 ? t.urgent : t.accent); break;
-      case 'cpu': meter(b, 'CPU', data.cpu); break;
-      case 'memory': meter(b, 'Memory', data.memory); break;
+      }
+      case 'battery': {
+        const low = !data.charging && Number.isFinite(data.battery) && data.battery <= 20;
+        meter(b, data.charging ? ICONS.charging : low ? ICONS.batteryLow : data.battery <= 60 ? ICONS.batteryHalf : ICONS.battery, data.battery, low ? t.urgent : t.accent);
+        break;
+      }
+      case 'cpu': meter(b, ICONS.cpu, data.cpu, data.cpu >= 90 ? t.urgent : t.accent); break;
+      case 'memory': meter(b, ICONS.memory, data.memory, data.memory >= 90 ? t.urgent : t.accent); break;
       case 'app':
-        rect(b.x + 9, 16, 3, H - 32, t.accent, 0.9, 1.5);
-        text(data.app || 'Omarchy', b.x + 19, 5, b.w - 30, 18, t.foreground, 'left', true);
-        text(data.title || 'Your workspace', b.x + 19, 32, b.w - 30, 12, t.muted, 'left');
+        write(ICONS.app, b.x + 10, 44, { size: TYPE.icon, color: t.accent });
+        write(data.app || 'Omarchy', b.x + 68, b.w - 74, { size: TYPE.label, y: 3, align: 'left', bold: true });
+        write(data.title || 'Your workspace', b.x + 68, b.w - 74, { size: TYPE.small, y: 34, a: quiet, align: 'left' });
         break;
       case 'workspaces': {
         const workspaces = data.workspaces?.length ? data.workspaces : [{ id: 1 }, { id: 2 }, { id: 3 }];
         const ws = workspaces.slice(0, 7);
         const activeIndex = workspaces.findIndex(v => v.id === data.workspace);
         if (activeIndex >= ws.length) ws[ws.length - 1] = workspaces[activeIndex];
-        const unit = (b.w - 12) / ws.length;
+        const unit = b.w / ws.length;
         for (const [i, v] of ws.entries()) {
-          const x = b.x + 6 + unit * i;
-          if (v.id === data.workspace) {
-            rect(x + 2, 10, unit - 4, H - 20, t.accent, 0.3);
-            stroke(x + 2, 10, unit - 4, H - 20, t.accent, 0.85, 1);
-          }
-          text(String(v.name || v.id), x + 2, 18, unit - 4, 18, v.id === data.workspace ? t.accent : t.foreground, 'center', v.id === data.workspace);
+          const x = b.x + unit * i, active = v.id === data.workspace, name = String(v.name || v.id);
+          if (active) rect(x + inset, 0, unit - inset * 2, H, t.accent);
+          write(name, x + 2, unit - 4, { size: fitted(name, unit - 8, TYPE.title, 12), color: active ? t.background : t.foreground, bold: active });
           target({ ...b, x, w: unit }, { kind: 'button', action: { type: 'workspace', workspace: v.id } });
         }
         break;
       }
       case 'media': {
-        const m = data.media || {}, controlsW = 132, labelW = b.w - controlsW - 12;
-        text(m.title || 'Nothing playing', b.x + 12, 4, labelW - 10, 16, m.title ? t.foreground : t.muted, 'left', true);
-        text(m.artist || 'Play something to begin', b.x + 12, 28, labelW - 10, 12, t.muted, 'left');
-        if (m.length > 0 && Number.isFinite(m.position)) {
-          const progressX = b.x + 12, progressW = labelW - 10, progressY = H - 9;
-          rect(progressX, progressY, progressW, 3, t.foreground, 0.12, 1.5);
-          rect(progressX, progressY, Math.max(2, progressW * clamp(m.position / m.length, 0, 1)), 3, t.accent, 1, 1.5);
-        }
-        for (const [i, [label, command]] of [['‹', 'previous'], [m.status === 'Playing' ? 'Ⅱ' : '▶', 'play-pause'], ['›', 'next']].entries()) {
-          const x = b.x + b.w - controlsW + i * 42;
-          rect(x + 5, 15, 32, 30, t.foreground, 0.06, 8);
-          text(label, x, 15, 42, 21, command === 'play-pause' ? t.accent : t.foreground);
-          target({ ...b, x, w: 42 }, { kind: 'button', action: { type: 'media', command }, enabled: !!m.player });
+        const m = data.media || {}, unit = 56, controlsW = unit * 3, labelX = b.x + 16, labelW = b.w - controlsW - 28;
+        if (m.title) {
+          write(m.title, labelX, labelW, { size: 20, y: 3, align: 'left', bold: true });
+          write(m.artist || m.player || '', labelX, labelW, { size: TYPE.small, y: 30, a: quiet, align: 'left' });
+          if (m.length > 0 && Number.isFinite(m.position)) {
+            rect(labelX, H - 6, labelW, 3, t.foreground, 0.16, 1.5);
+            rect(labelX, H - 6, Math.max(2, labelW * clamp(m.position / m.length, 0, 1)), 3, t.accent, 1, 1.5);
+          }
+        } else write('Nothing playing', labelX, labelW, { size: fitted('Nothing playing', labelW, 20, 11), a: quiet, align: 'left' });
+        for (const [i, [icon, command]] of [[ICONS.previous, 'previous'], [m.status === 'Playing' ? ICONS.pause : ICONS.play, 'play-pause'], [ICONS.next, 'next']].entries()) {
+          const x = b.x + b.w - controlsW - 4 + i * unit;
+          write(icon, x, unit, { size: command === 'play-pause' ? 38 : 30, a: m.player ? 1 : 0.35 });
+          target({ ...b, x, w: unit }, { kind: 'button', action: { type: 'media', command }, enabled: !!m.player });
         }
         break;
       }
     }
     commands.push({ cmd: 'clip_pop' });
   }
-  rect(l.menuX, 3, l.menuWidth, H - 6, t.selected, 0.8);
-  stroke(l.menuX, 3, l.menuWidth, H - 6, t.accent, 0.35, 1);
-  text('≡', l.menuX, 12, l.menuWidth, 26, t.accent);
+  key(l.menuX, l.menuWidth, interaction.widgetId === '__menu');
+  write(ICONS.menu, l.menuX, l.menuWidth, { size: 30 });
   target({ id: '__menu', x: l.menuX, y: 0, w: l.menuWidth, h: H }, { kind: 'button', action: { type: 'editor' } });
   return { commands, targets, boxes: l.boxes, page: l.page.id, geometry };
 }

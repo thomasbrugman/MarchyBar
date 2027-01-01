@@ -3,6 +3,7 @@
 import os
 import re
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -22,8 +23,9 @@ def function(source, name):
 
 with tempfile.TemporaryDirectory(prefix="marchybar qml %-そこ-") as directory:
     target = Path(directory)
-    for name in ["Editor.qml", "KeyboardField.qml", "SettingNumber.qml", "Service.qml", "LockState.qml"]:
+    for name in ["Editor.qml", "KeyboardField.qml", "Service.qml", "LockState.qml"]:
         (target / name).write_bytes((ROOT / name).read_bytes())
+    shutil.copytree(ROOT / "editor", target / "editor")
     (target / "bin").mkdir()
     (target / "bin/marchybar").write_text('#!/bin/bash\nprintf "MARCHYBAR_STUB_%s\\n" "$1" >&2\n')
     (target / "runtime").mkdir(mode=0o700)

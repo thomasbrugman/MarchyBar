@@ -10,6 +10,7 @@ export function diagnose() {
   const model = read('/sys/devices/virtual/dmi/id/product_name');
   const kernel = read('/proc/sys/kernel/osrelease');
   const broker = fs.existsSync('/run/marchybar/device.sock');
+  const helperPackage = broker || fs.existsSync('/usr/lib/marchybar-system/setup-helper');
   const driver = fs.existsSync(`/usr/lib/modules/${kernel}/kernel/drivers/gpu/drm/tiny/appletbdrm.ko.zst`) || fs.existsSync('/sys/module/appletbdrm');
   const supported = MODELS.includes(model);
   // Omarchy 4.0.4 migrates non-T2 machines to linux-omarchy but keeps T2 Macs
@@ -20,7 +21,7 @@ export function diagnose() {
   const kernelNote = !supported ? '' : t2Kernel ? '' :
     `Running kernel ${kernel || 'unknown'} is not the T2 kernel. Omarchy 4.0.4 keeps T2 Macs on ${expectedKernel}; boot ${expectedKernel} (check Limine BOOT_ORDER) and ensure ${expectedKernel}-headers is installed, then retry.`;
   const status = !supported ? 'preview-only' : !t2Kernel ? 'wrong-kernel' : !broker ? 'setup-required' : 'available';
-  return { model, kernel, supported, driver, broker, t2Kernel, expectedKernel, kernelNote, status };
+  return { model, kernel, supported, driver, broker, helperPackage, t2Kernel, expectedKernel, kernelNote, status };
 }
 
 export class Device {

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 
 Item {
   id: root
@@ -58,7 +59,7 @@ Item {
       }
       else if (msg.id !== undefined) {
         var entry = pending[msg.id] || {}; var callback = entry.callback
-        var quiet = ["heartbeat","theme","preview","hello","get","editor.present"].includes(entry.method)
+        var quiet = ["heartbeat","theme","preview","preview.close","apps.list","hello","get","editor.present"].includes(entry.method)
         delete pending[msg.id]
         if (!msg.ok && !quiet) { error = msg.error; responseError(error) }
         else if (msg.ok && !quiet) error = ""
@@ -73,8 +74,8 @@ Item {
   }
   function pushTheme() {
     if (!connected) return
-    request("theme", { background: String(Color.background), foreground: String(Color.foreground), accent: String(Color.accent),
-      muted: String(Color.muted), urgent: String(Color.urgent), selected: String(Qt.tint(Color.background, Qt.rgba(Color.foreground.r, Color.foreground.g, Color.foreground.b, 0.14))),
+    request("theme", { background: String(Commons.Color.background), foreground: String(Commons.Color.foreground), accent: String(Commons.Color.accent),
+      muted: String(Commons.Color.muted), urgent: String(Commons.Color.urgent), selected: String(Qt.tint(Commons.Color.background, Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.14))),
       fontFamily: Style.font.family, radius: Style.cornerRadius })
   }
   function startBackend() {
@@ -120,7 +121,7 @@ Item {
   IdleMonitor { id: offMonitor; enabled: Number(root.snapshot.settings.offAfter || 0) > 0; timeout: Number(root.snapshot.settings.offAfter || 60); respectInhibitors: true; onIsIdleChanged: root.heartbeat() }
   Timer { interval: 1500; repeat: true; running: true; onTriggered: { if (!root.connected) { root.reconnect(); root.startBackend() } else root.heartbeat() } }
   Connections { target: root.lockService; function onLockedChanged() { root.heartbeat() } }
-  Connections { target: Color; function onBackgroundChanged() { themeDebounce.restart() } function onForegroundChanged() { themeDebounce.restart() } function onAccentChanged() { themeDebounce.restart() } }
+  Connections { target: Commons.Color; function onBackgroundChanged() { themeDebounce.restart() } function onForegroundChanged() { themeDebounce.restart() } function onAccentChanged() { themeDebounce.restart() } }
   Connections { target: Style; function onFontFamilyChanged() { themeDebounce.restart() } function onCornerRadiusChanged() { themeDebounce.restart() } }
   Timer { id: themeDebounce; interval: 100; onTriggered: root.pushTheme() }
   onManifestChanged: Qt.callLater(startBackend)

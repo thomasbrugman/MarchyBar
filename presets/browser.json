@@ -21,7 +21,8 @@
             "modifiers": [
               "alt"
             ]
-          }
+          },
+          "icon": "󰁍"
         },
         {
           "id": "forward",
@@ -34,7 +35,8 @@
             "modifiers": [
               "alt"
             ]
-          }
+          },
+          "icon": "󰁔"
         },
         {
           "id": "reload",
@@ -47,7 +49,8 @@
             "modifiers": [
               "ctrl"
             ]
-          }
+          },
+          "icon": "󰑐"
         },
         {
           "id": "new-tab",
@@ -60,13 +63,14 @@
             "modifiers": [
               "ctrl"
             ]
-          }
+          },
+          "icon": "󰜄"
         },
         {
           "id": "previous-tab",
           "type": "button",
           "weight": 1,
-          "label": "Previous",
+          "label": "Prev",
           "action": {
             "type": "key",
             "key": "Tab",
@@ -74,20 +78,22 @@
               "ctrl",
               "shift"
             ]
-          }
+          },
+          "icon": "󰅁"
         },
         {
           "id": "next-tab",
           "type": "button",
           "weight": 1,
-          "label": "Next tab",
+          "label": "Next",
           "action": {
             "type": "key",
             "key": "Tab",
             "modifiers": [
               "ctrl"
             ]
-          }
+          },
+          "icon": "󰅂"
         },
         {
           "id": "address",
@@ -100,7 +106,8 @@
             "modifiers": [
               "ctrl"
             ]
-          }
+          },
+          "icon": "󰍉"
         },
         {
           "id": "volume",

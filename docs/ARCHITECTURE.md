@@ -5,13 +5,15 @@
 ```text
 Omarchy shell (Quickshell)
   Service.qml ←→ user Unix socket ←→ Node session backend
-  Editor.qml                         ├─ presets and app rules
+  Editor.qml + editor/               ├─ presets and app rules
   BarWidget.qml                      ├─ Hyprland / PipeWire / MPRIS
                                      └─ native DRM + Cairo + evdev
                                              ↑ device lease
                                      Python device helper (systemd)
                                              └─ specific T2 USB mode / ACL / backlight
 ```
+
+`Editor.qml` holds the editor's state and every change to it. The files in `editor/` are its pages and controls, and `editor/Catalog.js` holds the names, icons and pure helpers, so Node can test them. `BarWidget.qml` shows `editor/QuickPanel.qml`. Plugin QML must import `qs.Commons as Commons` and use `Commons.Color`: since Qt 6.12, a bare `Color` is Qt's own type.
 
 The shell uses Omarchy's actual `qs.Ui` controls and `qs.Commons` theme tokens. It keeps an editable draft separate from persisted state. The background service supplies a lock/idle heartbeat and reconnects by recreating the Quickshell socket after failed connections. This handles the [Quickshell socket implementation](https://github.com/quickshell-mirror/quickshell/blob/master/src/io/socket.cpp), which retains its failed underlying `QLocalSocket`.
 
@@ -88,8 +90,10 @@ Response:
 
 Errors set `ok:false` and `error`, optionally `errors`. Configuration mutations require the current revision and reject stale edits. UI requests retain the revision from when editing started. `get` returns current state; state/frame events keep clients synchronized.
 
-Methods: `hello`, `get`, `apps.list`, `preset.create`, `preset.save`, `preset.delete`, `preset.restore`, `preset.import`, `preset.export`, `preset.apply`, `file.import`, `file.export`, `rules.save`, `settings.save`, `automatic`, `preview`, `preview.close`, `try`, `revert`, `page`, `theme`, `heartbeat`, `hardware.enable`, `hardware.disable`, `diagnostics`, `editor.present`, `shutdown`. `simulate` is available exclusively in a hardware-free preview instance.
+Methods: `hello`, `get`, `apps.list`, `preset.create`, `preset.save`, `preset.delete`, `preset.restore`, `preset.import`, `preset.export`, `preset.apply`, `file.import`, `file.export`, `rules.save`, `settings.save`, `automatic`, `preview`, `preview.close`, `try`, `revert`, `page`, `theme`, `heartbeat`, `hardware.enable`, `hardware.disable`, `hardware.refresh`, `diagnostics`, `editor.present`, `shutdown`. `simulate` is available exclusively in a hardware-free preview instance.
 
 `apps.list` returns `{ apps: [{ id, name, pattern, icon, running }] }` from installed `.desktop` entries in the XDG application directories, folded with currently running Hyprland windows (excluding Quickshell itself). Each app carries a generated `*name*` pattern that the App rules picker uses as the rule's `app` value; custom patterns remain supported.
+
+`hardware.refresh` looks at the hardware again and returns the result, for example after the system package was installed. It doesn't enable the device. Saving a preset that is being tried ends the trial.
 
 `file.import` reads a regular local JSON file no larger than 1 MiB. `file.export` writes atomically and refuses destination symlinks. These are user-session operations, never privileged helper operations.

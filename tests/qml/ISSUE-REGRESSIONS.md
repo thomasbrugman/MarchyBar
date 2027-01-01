@@ -15,6 +15,10 @@ user files or a real Store.
 
 ## Reproduction and results
 
+The table describes the editor as it was when each issue was found. The editor
+has since been rebuilt, and the same regressions run against the new controls.
+The typed numeric settings of #14 and #21 are now lists and sliders.
+
 The first regression run against unchanged product QML failed all 17 initial
 cases. These failures covered every issue listed below. After fixes, all initial
 cases and the expanded negative controls pass.

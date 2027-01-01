@@ -32,7 +32,7 @@ test('workspace widget keeps a focused guest visible when its monitor has seven 
   const { commands, targets } = scene(preset, 'main', { width: 2008, height: 60 }, { workspace: guest.id, workspaces });
   const buttons = targets.filter(t => t.action.type === 'workspace');
   assert.deepEqual(buttons.map(t => t.action.workspace), [11, 12, 13, 14, 15, 16, 2]);
-  assert.ok(commands.some(c => c.cmd === 'fill_rect' && c.x === buttons.at(-1).x + 2 && c.y === 10 && c.a === 0.3));
+  assert.ok(commands.some(c => c.cmd === 'fill_rect' && c.x === buttons.at(-1).x + 1.5 && c.y === 0 && c.a === 1 && c.b > 0.9));
 });
 test('reject malformed actions, duplicate widget IDs and missing Fn pages before saving', () => {
   const p = structuredClone(presets[0]);

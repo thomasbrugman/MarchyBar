@@ -32,7 +32,7 @@ ShellRoot {
     interval:150;running:true
     onTriggered: {
       try {
-        for(var name of ["test_draftIsolationAndUndo","test_addAndMoveWidget","test_discardGuardAndSave","test_dropdownChangesWidgetType","test_brightnessDraftAndPercent","test_updateConfirmation"]) { testCase.init();testCase[name]();console.log("MARCHYBAR_QML_PASS",name) }
+        for(var name of ["test_draftIsolationAndUndo","test_addAndMoveWidget","test_discardGuardAndSave","test_gestureIsOneUndoStep","test_removePageRepairsLinks","test_updateConfirmation"]) { testCase.init();testCase[name]();console.log("MARCHYBAR_QML_PASS",name) }
         console.log("MARCHYBAR_QML_ALL_PASSED")
       } catch(e) { console.error("MARCHYBAR_QML_FAILED",e.stack || String(e)) }
       Qt.quit()
@@ -53,7 +53,7 @@ ShellRoot {
     editor.addWidget("slider")
     compare(editor.page.widgets.length,3)
     compare(editor.widget.channel,"volume")
-    editor.moveWidget(2,0)
+    editor.moveWidget(editor.widgetIndex,0)
     compare(editor.page.widgets[0].type,"slider")
     compare(editor.widgetIndex,0)
   }
@@ -64,30 +64,17 @@ ShellRoot {
     editor.confirmAction();editor.confirmAction=null;compare(called,true);compare(editor.draft,null)
     editor.load("test");editor.changeWidget("label","Saved");editor.save();compare(editor.dirty,false)
   }
-  function test_brightnessDraftAndPercent() {
-    backend.snapshot = Object.assign({},backend.snapshot,{settings:{brightness:128}})
-    var field=editor.brightnessEditor
-    compare(field.text,"50")
-    field.text="7";field.keyboardEdited()
-    backend.snapshot=Object.assign({},backend.snapshot,{settings:{brightness:200},data:{cpu:15}})
-    compare(field.text,"7")
-    field.text="75";field.keyboardEdited();field.editingFinished()
-    compare(backend.lastRequest.method,"settings.save")
-    compare(backend.lastRequest.params.settings.brightness,191)
-    field.text="0";field.keyboardEdited();field.editingFinished()
-    compare(backend.lastRequest.params.settings.brightness,0)
-    backend.snapshot=Object.assign({},backend.snapshot,{settings:{brightness:0}})
-    compare(field.text,"0")
-    field.text="101";field.keyboardEdited();verify(!field.acceptableInput)
-    field.editing=false
+  function test_gestureIsOneUndoStep() {
+    compare(editor.beginGesture(),true)
+    for(var w of [1.25,1.5,2])editor.gestureWidget("weight",w)
+    editor.endGesture()
+    compare(editor.widget.weight,2);compare(editor.history.length,1)
+    editor.undo();compare(editor.widget.weight,1);compare(editor.dirty,false)
   }
-  function test_dropdownChangesWidgetType() {
-    var dropdown=editor.widgetTypeSelector
-    verify(dropdown!==null)
-    dropdown.changed("slider")
-    compare(dropdown.value,"slider")
-    editor.addWidget(dropdown.value)
-    compare(editor.widget.type,"slider")
+  function test_removePageRepairsLinks() {
+    editor.mutate(d=>{d.pages.push({id:"extra",name:"Extra",widgets:[{id:"clock",type:"clock",weight:1}]});d.fnPage="extra";d.pages[0].widgets.push({id:"go",type:"button",weight:1,action:{type:"page",page:"extra"}})})
+    editor.selectPage(1);editor.removePage();var action=editor.confirmAction;editor.confirmAction=null;action()
+    compare(editor.draft.pages.length,1);compare(editor.draft.fnPage,null);compare(editor.draft.pages[0].widgets[2].action.page,"main")
   }
   function test_updateConfirmation() {
     editor.loadRules()
@@ -101,7 +88,7 @@ ShellRoot {
     compare(JSON.stringify(backend.updates),"[false]")
     editor.changeWidget("label","Unsaved")
     editor.updateSystem(true)
-    compare(editor.confirmTitle,"Discard unsaved changes?")
+    compare(editor.confirmTitle,"Discard your changes?")
     compare(backend.updates.length,1)
     action=editor.confirmAction;editor.confirmAction=null;action()
     compare(editor.confirmTitle,"Update MarchyBar and Omarchy?")
