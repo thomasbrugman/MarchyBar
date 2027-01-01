@@ -5,12 +5,14 @@ on:
     paths:
       - 'packaging/**'
       - 'bin/system-action.py'
+      - 'bin/install.sh'
       - 'tests/*_test.py'
       - '.github/workflows/broker-regressions.yml'
   pull_request:
     paths:
       - 'packaging/**'
       - 'bin/system-action.py'
+      - 'bin/install.sh'
       - 'tests/*_test.py'
       - '.github/workflows/broker-regressions.yml'
 

@@ -27,34 +27,32 @@ The editor and bar panel have been run in the Omarchy 4.6.3 shell without a T2 M
 
 Start with a working T2 Linux installation of Omarchy. MarchyBar does not replace your kernel or install Apple firmware.
 
-Install dependencies from Arch repositories:
+1. Add the plugin:
 
-```sh
-omarchy pkg add nodejs npm base-devel pkgconf cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse
-```
+   ```sh
+   omarchy plugin add https://github.com/thomasbrugman/MarchyBar --enable
+   ```
 
-Node 22.22.2, 24.15.0, or 26 and later is required; an existing compatible Node installation also works. Omarchy supplies Quickshell, Hyprland, systemd, and the native shell controls.
+2. Right-click the MarchyBar icon in the Omarchy bar to open the editor, and choose **Set up**.
 
-Install MarchyBar:
+Setup opens a terminal, does the rest and turns the Touch Bar on. It asks for your password to install packages, and once more to give MarchyBar access to the Touch Bar. You can run the same setup with `marchybar install`, and it is safe to run again. The first start also builds a small native renderer in your user cache, which can take a few minutes.
 
-```sh
-omarchy plugin add https://github.com/thomasbrugman/MarchyBar --enable
-```
+On a computer without a supported Touch Bar, setup only installs the packages the editor needs. An existing `tiny-dfr` or `touchbard` process must be stopped before MarchyBar can use the Touch Bar.
 
 The current release is **v1.2.0**. See [releases](https://github.com/thomasbrugman/MarchyBar/releases) for changes.
 
-Right-click the MarchyBar icon in the Omarchy bar to open the editor. The first launch builds a small native renderer in your user cache; subsequent launches reuse it. Install the trusted system package described below, then open the **Touch Bar** page, which checks each step, and choose **Set up**. It asks for your password and turns the bar on. An existing `tiny-dfr` or `touchbard` process must be stopped before enabling MarchyBar.
+### What setup does
 
-### Install the protected system helper
+1. Installs missing packages from the Arch repositories: `git nodejs npm base-devel pkgconf cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse`. MarchyBar needs Node 22.22.2, 24.15.0, or 26 and later.
+2. Builds and installs the `marchybar-system` package, which holds the only part of MarchyBar that runs as root.
+3. Installs the device helper from that package and starts it.
+4. Turns the Touch Bar on.
 
-The plugin cannot bootstrap privileged code from its user-writable checkout. An administrator must first install a matching, independently trusted `marchybar-system` package. No published signed binary package is provided yet. For a local build, obtain and review a separate source snapshot, review `packaging/PKGBUILD` and its inputs, then build as an ordinary user:
+The system package is not built from the plugin folder, because programs running as you can change that folder. Setup downloads one fixed commit of this repository, named in [`bin/install.sh`](bin/install.sh), into a new folder. It stops if the commit or the helper's checksum differs from what this version expects. `makepkg` then checks every file, and `pacman` asks before it installs.
 
-```sh
-cd packaging
-makepkg
-```
+This protects against a changed download, not against a program that already controls your account: such a program could also change the setup script. If that matters to you, or someone else administers the computer, review `packaging/` at that commit, build it with `makepkg` from your own copy, and install it with `pacman -U`. Setup then finds the package and skips that step.
 
-Have the administrator install the reviewed package with `pacman -U /path/to/marchybar-system-1.2.0-1-any.pkg.tar.zst`. Do not use the live plugin checkout as a trusted source or run its installer with sudo/pkexec. Local checksums bind the reviewed inputs; they do not authenticate an untrusted download or protect a compromised build session.
+### The protected system helper
 
 The package installs root-owned files under `/usr/lib/marchybar-system/` and a dedicated policy at `/usr/share/polkit-1/actions/org.marchybar.system.policy`. Package installation does not start the service. Setup accepts only `setup` or `remove`, checks the helper's canonical path, ownership, mode and SHA-256 before calling `/usr/bin/pkexec`, and requires fresh administrator authentication for an active session. The protected helper verifies its fixed payload hashes and never reads code from the plugin checkout. Python runs in isolated mode and the privileged shell receives a fixed environment.
 
@@ -81,7 +79,7 @@ The renderer and all user actions run as your desktop user. The helper authentic
 
 **Apps.** Choose an app and the layout it should show. Groups such as web browsers are built in, and installed apps are listed by name. If several rows match, the top one wins. The search button on a row narrows it to windows with a certain title, and **Custom pattern…** accepts the `*`, `?` and `|` syntax. **Every other app** sets the layout for the rest.
 
-**Touch Bar.** Turn it on or off, set the brightness and choose when it dims and turns off. 0% turns the light off. On a Mac that isn't set up yet, this page lists what is missing.
+**Touch Bar.** Turn it on or off, set the brightness and choose when it dims and turns off. 0% turns the light off. On a Mac that isn't set up yet, this page shows what is missing and has the **Set up** button.
 
 ### What a button can do
 
@@ -97,6 +95,7 @@ The installed entry point is `~/.config/omarchy/plugins/io.github.thomasbrugman.
 
 ```sh
 marchybar open
+marchybar install
 marchybar list
 marchybar apply media
 marchybar auto
@@ -128,7 +127,7 @@ Use **Touch Bar → Update** or `marchybar update` for repository updates. `marc
 
 When the plugin revision changes, MarchyBar restarts the shell to load the new code. An enabled Touch Bar returns after the session unlocks; an intentionally disabled bar stays disabled. If the shell cannot restart, the updater reports the pending restart and the command to run after unlocking. A failed plugin update or restart stops the combined workflow. Omarchy may restart the shell again or offer a reboot. Updates run directly through `omarchy plugin update` still need a shell restart to replace MarchyBar's retained service.
 
-If a release changes the device helper, have the administrator install the matching reviewed system package, then run `marchybar setup` again. Mismatched helper hashes fail closed. Updates never install privileged helper files automatically. The source, preset, and control protocol versions are explicit.
+If a release changes the device helper, run `marchybar install` again. Mismatched helper hashes fail closed. Updates never install privileged helper files automatically. The source, preset, and control protocol versions are explicit.
 
 ## Upgrading from a version that used the old plugin ID
 
@@ -165,6 +164,7 @@ npm run build
 npm test
 python tests/broker_test.py
 python tests/system_action_test.py
+python tests/install_test.py
 tests/test-qml.sh
 # Standalone clipboard regressions (requires PySide6==6.12.0):
 python tests/qml/clipboard.py

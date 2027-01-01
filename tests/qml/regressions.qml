@@ -20,6 +20,8 @@ ShellRoot {
     property string previewPath: ""
     property int frame: 0
     property var controlService: null
+    property int setups: 0
+    function setupSystem() { setups++ }
     function heartbeat() {}
     function request(method, params, callback, revision) {
       if(controlService) { controlService.request(method,params,callback,revision);return }
@@ -332,8 +334,10 @@ ShellRoot {
     }
     function test_setupSteps() {
       var next=editor.copy(backend.snapshot);next.status="setup-required";next.hardware={supported:true,t2Kernel:true,broker:false,helperPackage:false,model:"MacBookPro16,1"};backend.snapshot=next
-      editor.tab=2;wait(10);compare(editor.previewWidth,2008);verify(named("setUp").visible);verify(!named("setUp").enabled);verify(!named("deviceSwitch").visible)
-      next=editor.copy(next);next.hardware.helperPackage=true;backend.snapshot=next;verify(named("setUp").enabled)
+      editor.tab=2;wait(10);compare(editor.previewWidth,2008);verify(named("setUp").visible);verify(!named("deviceSwitch").visible);click(named("setUp"));compare(backend.setups,1)
+      wait(3200);verify(backend.requests.some(r=>r.method==="hardware.refresh"))
+      next=editor.copy(next);next.hardware.t2Kernel=false;backend.snapshot=next;verify(!named("setUp").enabled)
+      next=editor.copy(next);next.hardware.t2Kernel=true;next.hardware.helperPackage=true;backend.snapshot=next;verify(named("setUp").visible)
       next=editor.copy(next);next.hardware.broker=true;next.status="disabled";backend.snapshot=next;verify(named("deviceSwitch").visible);click(named("deviceSwitch"));compare(writes("hardware.enable").length,1)
     }
     function test_quickPanel() {

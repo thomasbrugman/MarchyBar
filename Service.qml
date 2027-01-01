@@ -59,7 +59,7 @@ Item {
       }
       else if (msg.id !== undefined) {
         var entry = pending[msg.id] || {}; var callback = entry.callback
-        var quiet = ["heartbeat","theme","preview","preview.close","apps.list","hello","get","editor.present"].includes(entry.method)
+        var quiet = ["heartbeat","theme","preview","preview.close","apps.list","hardware.refresh","hello","get","editor.present"].includes(entry.method)
         delete pending[msg.id]
         if (!msg.ok && !quiet) { error = msg.error; responseError(error) }
         else if (msg.ok && !quiet) error = ""
@@ -81,14 +81,14 @@ Item {
   function startBackend() {
     if (pluginRoot && !daemon.running && !connected) daemon.running = true
   }
-  function setupSystem() { setup.running = true }
-  function updateSystem(withOmarchy) {
-    // The terminal must outlive this service when the update restarts the shell.
-    var command = ["setsid", "uwsm-app", "--", "xdg-terminal-exec", "--app-id=org.omarchy.terminal", "--title=MarchyBar Update", "-e",
-      "/bin/bash", "-c", '/bin/bash "$@"; status=$?; read -r -p "Press Enter to close."; exit "$status"',
-      "marchybar-update", root.pluginRoot + "/bin/marchybar", "update"]
-    if (withOmarchy) command.push("--with-omarchy")
-    Quickshell.execDetached(command)
+  readonly property bool missingPackages: !connected && /^Missing packages/.test(error)
+  function setupSystem() { runInTerminal("MarchyBar Setup", ["install"]) }
+  // The terminal must outlive this service when an update restarts the shell.
+  function updateSystem(withOmarchy) { runInTerminal("MarchyBar Update", withOmarchy ? ["update", "--with-omarchy"] : ["update"]) }
+  function runInTerminal(title, args) {
+    Quickshell.execDetached(["setsid", "uwsm-app", "--", "xdg-terminal-exec", "--app-id=org.omarchy.terminal", "--title=" + title, "-e",
+      "/bin/bash", "-c", '/bin/bash "$@"; status=$?; echo; read -r -p "Press Enter to close."; exit "$status"',
+      "marchybar-terminal", root.pluginRoot + "/bin/marchybar"].concat(args))
   }
 
   Process {
@@ -96,15 +96,6 @@ Item {
     command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "daemon"]
     stderr: SplitParser { onRead: data => { root.buildMessage = data; if (/Error|failed|Missing/.test(data)) root.error = data } }
     onExited: function(exitCode) { if (exitCode !== 0 && !root.connected) root.error = root.buildMessage }
-  }
-  Process {
-    id: setup
-    command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "setup"]
-    stderr: SplitParser { onRead: data => { root.buildMessage = data } }
-    onExited: function(exitCode) {
-      if (exitCode === 0) root.request("hardware.enable", {})
-      else root.error = "Setup did not finish. " + root.buildMessage
-    }
   }
   Component {
     id: socketComponent

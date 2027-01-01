@@ -7,7 +7,8 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 - Rebuild the editor. You now edit the Touch Bar itself: click a widget to change it, drag it to move it, drag its edge to resize it. Three pages, **Layouts**, **Apps** and **Touch Bar**, replace the old tabs and the action bar. Key combinations are recorded by pressing them, apps and icons are picked from a list, and commands are typed as a command line instead of JSON.
 - Fix the editor's colors on Omarchy 4.6.3. Qt 6.12 has its own `Color` type that hid Omarchy's palette, so the editor turned black and white and lost its labels.
 - Clicking the bar icon now opens a quick panel to switch layouts, set the brightness and turn the Touch Bar on or off. Right-click opens the editor. Before, a click opened the editor and a right-click resumed automatic switching, which is now **Switch with apps** in the panel.
-- Show what is missing on the **Touch Bar** page when a Mac isn't set up yet, step by step, with a button to check again.
+- Set up everything with one **Set up** button, or `marchybar install`. It installs the packages, builds `marchybar-system`, installs the device helper and turns the Touch Bar on. Before, these were separate manual steps. The system package is built from a fixed commit, the v1.2.0 release, and refused if it differs. The **Touch Bar** page shows which steps are done.
+- Offer **Set up** when packages are missing, instead of only pointing at the README.
 - Redraw the Touch Bar: larger text and icons, filled keys, plain readouts for the clock and battery, and the active workspace in the accent color. Widget sizes and touch targets are unchanged.
 - Give the Browser and Developer layouts icons, and shorten two Browser labels.
 - Saving a layout while trying it ends the trial.

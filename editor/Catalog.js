@@ -62,7 +62,7 @@ var buttonIcons = [
 
 var statuses = {
   ready: { text: "Touch Bar on", detail: "Your layouts are showing on the Touch Bar." },
-  "setup-required": { text: "Needs setup", detail: "Finish the steps below to use your layouts on the Touch Bar." },
+  "setup-required": { text: "Needs setup", detail: "Choose Set up to put your layouts on the Touch Bar." },
   "wrong-kernel": { text: "Wrong kernel", detail: "Start the T2 kernel to use the Touch Bar." },
   "preview-only": { text: "Preview only", detail: "This computer has no supported Touch Bar. You can still design layouts." },
   preview: { text: "Preview only", detail: "You can design layouts. Nothing is sent to a Touch Bar." },

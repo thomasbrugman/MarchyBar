@@ -19,12 +19,14 @@ Controls.ScrollView {
   contentWidth: availableWidth
   clip: true
 
+  // Setup runs in a terminal, so follow along while it is not finished.
+  Timer { interval: 3000; repeat: true; running: root.visible && root.editor.opened && Boolean(root.hardware.supported) && !root.setUp; onTriggered: root.editor.refreshHardware() }
+
   component Step: RowLayout {
     id: step
     property bool done: false
     property string title: ""
     property string detail: ""
-    default property alias extra: slot.data
     Layout.fillWidth: true
     spacing: Style.space(12)
     Glyph { text: step.done ? Catalog.icons.done : Catalog.icons.todo; color: step.done ? Commons.Color.accent : Util.alpha(Commons.Color.foreground, 0.5); Layout.alignment: Qt.AlignTop }
@@ -34,7 +36,6 @@ Controls.ScrollView {
       Txt { Layout.fillWidth: true; text: step.title; font.bold: true }
       Hint { Layout.fillWidth: true; visible: text !== ""; text: step.detail }
     }
-    RowLayout { id: slot }
   }
 
   ColumnLayout {
@@ -61,6 +62,13 @@ Controls.ScrollView {
           busy: root.status === "starting"
           onToggled: root.editor.setDevice(!root.on)
         }
+        PrimaryButton {
+          objectName: "setUp"
+          visible: Boolean(root.hardware.supported) && !root.setUp
+          enabled: Boolean(root.hardware.t2Kernel && root.editor.service)
+          text: "Set up"; tooltipText: "Opens a terminal, does the remaining steps and asks for your password"
+          onClicked: root.editor.service.setupSystem()
+        }
       }
       ColumnLayout {
         visible: Boolean(root.hardware.supported) && !root.setUp
@@ -69,21 +77,8 @@ Controls.ScrollView {
         Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Util.alpha(Commons.Color.foreground, 0.1) }
         Step { done: true; title: "A Mac with a Touch Bar"; detail: Catalog.macs[root.hardware.model] || root.hardware.model || "" }
         Step { done: Boolean(root.hardware.t2Kernel); title: "The T2 kernel"; detail: root.hardware.kernelNote || root.hardware.kernel || "" }
-        Step {
-          id: packageStep
-          done: Boolean(root.hardware.helperPackage)
-          title: "The system package"
-          detail: done ? "Installed" : "Gives MarchyBar safe access to the Touch Bar. An administrator installs marchybar-system once."
-          Btn { visible: !packageStep.done; bordered: true; text: "Show me how"; onClicked: Qt.openUrlExternally("https://github.com/thomasbrugman/MarchyBar#install-the-protected-system-helper") }
-          Btn { visible: !packageStep.done; bordered: true; text: "Check again"; onClicked: root.editor.refreshHardware() }
-        }
-        Step {
-          id: accessStep
-          done: Boolean(root.hardware.broker)
-          title: "Permission to use the Touch Bar"
-          detail: done ? "Granted" : "Asks for your password, then turns the Touch Bar on."
-          PrimaryButton { objectName: "setUp"; visible: !accessStep.done; enabled: Boolean(root.hardware.t2Kernel && root.hardware.helperPackage && root.editor.service); text: "Set up"; onClicked: root.editor.service.setupSystem() }
-        }
+        Step { done: Boolean(root.hardware.helperPackage); title: "The system package"; detail: done ? "Installed" : "A small package that may switch the Touch Bar on and off." }
+        Step { done: Boolean(root.hardware.broker); title: "Permission to use the Touch Bar"; detail: done ? "Granted" : "Lets MarchyBar use the Touch Bar while you are logged in." }
       }
     }
 

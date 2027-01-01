@@ -45,3 +45,5 @@ omarchy plugin validate "$package_dir"
 ```
 
 Never run the renderer as root. Test layout and protocol changes in preview mode before enabling hardware. Keep user presets separate from bundled files. Document any change to the device helper and its required setup procedure.
+
+`bin/install.sh` builds the system package from a fixed commit. Leave that pin alone unless files in `packaging/` change. When they do, commit that change first, then point `SNAPSHOT` at that commit and update `HELPER_SHA256` in a second commit. `tests/install_test.py` fails until the two agree. Merge such a pull request without squashing, so the pinned commit stays in the history.

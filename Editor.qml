@@ -316,7 +316,7 @@ Item {
 
   // ── Device ───────────────────────────────────────────────────────────────
   function setDevice(on) { call(on ? "hardware.enable" : "hardware.disable", {}) }
-  function refreshHardware() { call("hardware.refresh", {}, (ok, hardware) => { if (ok && !hardware.helperPackage) root.notify("The system package is not installed yet", true) }) }
+  function refreshHardware() { call("hardware.refresh", {}) }
   function updateSystem(withOmarchy) {
     guard(function() {
       root.confirm("Update " + (withOmarchy ? "MarchyBar and Omarchy?" : "MarchyBar?"),
@@ -420,6 +420,7 @@ Item {
           spacing: Style.space(10)
           Glyph { text: Catalog.icons.alert; color: Commons.Color.urgent }
           Txt { Layout.fillWidth: true; text: root.problem; wrapMode: Text.WordWrap; maximumLineCount: 3 }
+          Btn { objectName: "installPackages"; visible: Boolean(root.service && root.service.missingPackages); text: "Set up"; bordered: true; onClicked: root.service.setupSystem() }
           Btn { iconText: Catalog.icons.close; tooltipText: "Dismiss"; onClicked: root.dismissedProblem = root.problem }
         }
       }

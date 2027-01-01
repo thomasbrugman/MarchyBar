@@ -21,6 +21,8 @@ The session backend owns configuration, layout selection, drawing, hit testing, 
 
 The root helper accepts four operations: acquire, release, brightness, and ping. It authenticates Unix peer credentials against an active local logind user session. One connection owns one lease. It switches only USB 05ac:8302, waits for the custom DRM/touch nodes and udev completion, records ACLs, and grants narrowly scoped temporary access. It restores the exact original ACL when the same device inode still exists, then the previous USB mode and backlight. A root-owned runtime journal supports recovery after a helper crash. An active renderer or competing tiny-dfr/touchbard process is rejected.
 
+`bin/install.sh` is first-time setup. It runs as the user and never installs root-owned files from the plugin checkout: it builds `marchybar-system` from a pinned commit, compares the helper's hash, and leaves the installation to `pacman`. `bin/system-action.py` then checks the installed helper by itself before it calls `pkexec`.
+
 Logind's `PrepareForSleep` signal is coordinated with a delay inhibitor. The helper tells the session renderer to close its file descriptors before restoring the firmware mode and releasing the inhibitor. It never unloads the T2 bridge. The backend retries hardware acquisition after recovery; a sleeping helper rejects acquisition. Locking or losing the shell heartbeat closes the custom renderer and returns firmware controls. On unlock the saved enabled preference reconnects MarchyBar.
 
 ## Selection and interaction
@@ -94,6 +96,6 @@ Methods: `hello`, `get`, `apps.list`, `preset.create`, `preset.save`, `preset.de
 
 `apps.list` returns `{ apps: [{ id, name, pattern, icon, running }] }` from installed `.desktop` entries in the XDG application directories, folded with currently running Hyprland windows (excluding Quickshell itself). Each app carries a generated `*name*` pattern that the App rules picker uses as the rule's `app` value; custom patterns remain supported.
 
-`hardware.refresh` looks at the hardware again and returns the result, for example after the system package was installed. It doesn't enable the device. Saving a preset that is being tried ends the trial.
+`hardware.refresh` looks at the hardware again and returns the result. The editor calls it while setup runs in a terminal. It doesn't enable the device. Saving a preset that is being tried ends the trial.
 
 `file.import` reads a regular local JSON file no larger than 1 MiB. `file.export` writes atomically and refuses destination symlinks. These are user-session operations, never privileged helper operations.
