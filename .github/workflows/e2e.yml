@@ -1,0 +1,46 @@
+name: End-to-end
+# Installs and uses MarchyBar in the real Omarchy shell. See tests/e2e/run.sh.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Releases run this too, before anything is published.
+  workflow_call:
+  # Omarchy and Arch change without a commit here, so look every week whether the released
+  # MarchyBar still works with the newest versions. A scheduled run uses the default branch.
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      newest:
+        description: Use the newest Omarchy and Arch packages
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  desktop:
+    name: Omarchy desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Find the newest Omarchy
+        if: github.event_name == 'schedule' || inputs.newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/omacom/omarchy/releases/latest --jq .tag_name)
+          commit=$(gh api "repos/omacom/omarchy/commits/$tag" --jq .sha)
+          echo "Omarchy $tag ($commit) on today's Arch" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "OMARCHY_COMMIT=$commit" ARCH_SNAPSHOT=latest >> "$GITHUB_ENV"
+      - run: tests/e2e/run.sh
+      - name: Keep the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ github.run_attempt }}
+          path: artifacts/e2e/
+          retention-days: 14

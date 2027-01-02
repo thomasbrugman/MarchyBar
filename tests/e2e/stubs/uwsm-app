@@ -1,0 +1,4 @@
+#!/bin/bash
+# Writes down what MarchyBar starts in a terminal. Setup then "installs" the packages.
+printf '%s\n' "$*" >> "$E2E_STATE/started"
+[[ $* != *"/bin/marchybar install" ]] || rm -f "$E2E_STATE/packages-missing"

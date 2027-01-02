@@ -53,9 +53,12 @@ jobs:
           package=$(mktemp -d)
           git archive HEAD | tar -x -C "$package"
           .omarchy/bin/omarchy-plugin-validate "$package"
+  e2e:
+    name: End-to-end
+    uses: ./.github/workflows/e2e.yml
   package:
     name: Build and sign the files setup downloads
-    needs: verify
+    needs: [verify, e2e]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

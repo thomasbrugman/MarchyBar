@@ -2,6 +2,13 @@
 
 Snapshot: 29 December 2026. This is a working first implementation, not a claim that eight physical machines were tested.
 
+## End-to-end tests — 2 January 2027
+
+- **Runs on every pull request.** `tests/e2e/run.sh` installs MarchyBar with `omarchy plugin add` in the Omarchy 4.6.3 shell (Quickshell 0.3.2, Qt 6.12.1, Arch packages of 1 January 2027) and uses it from setup to removal, with the real backend and renderer. It also runs `tests/test-qml.sh`.
+- **Catches breakage.** It was tried with four faults: the Qt 6.12 color mistake, a renamed backend request, a missing entry point in the manifest and a typing mistake on the **Touch Bar** page. Each made it fail.
+- **Stand-ins.** Sway runs instead of Hyprland, and the tests answer for `hyprctl`. **Set up** only has to start the right command in a terminal; the packages are then simply there. The renderer is built, not downloaded.
+- **Not tested.** A physical Touch Bar, the device helper on a T2 Mac, Hyprland itself and a real run of setup.
+
 ## First-time setup — 1 January 2027
 
 - **Run in the Omarchy 4.6.3 shell**, headless, with `hyprctl` stubbed and a pretend T2 Mac. With packages missing, the setup page opened by itself, the bar icon stayed on "Needs setup", clicking it opened setup, and **Set up** started the terminal. Once the packages were there, the renderer built and the message went away. Choosing Firefox on the Apps page moved it above **Web browsers**.
