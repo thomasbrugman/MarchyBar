@@ -1,5 +1,6 @@
 """Run bin/install.sh with stand-ins for every command that would change the system."""
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -9,8 +10,9 @@ import unittest
 
 ROOT = Path(__file__).parents[1]
 SCRIPT = (ROOT / 'bin/install.sh').read_text()
-SNAPSHOT = re.search(r'^SNAPSHOT=(.*)$', SCRIPT, re.M)[1]
-HELPER_SHA256 = re.search(r'^HELPER_SHA256=(.*)$', SCRIPT, re.M)[1]
+PIN = dict(re.findall(r'^(SNAPSHOT|PACKAGE|PACKAGE_SHA256|HELPER_SHA256)=(.*)$', SCRIPT, re.M))
+VERSION = json.loads((ROOT / 'manifest.json').read_text())['version']
+CONTENT = b'a system package'
 
 
 class InstallTest(unittest.TestCase):
@@ -26,77 +28,105 @@ class InstallTest(unittest.TestCase):
         self.command('makepkg', '')
         self.command('sleep', '')
         self.command('uname', 'echo "${KERNEL}"')
-        self.command('git', f'''case "$*" in
-  "rev-parse FETCH_HEAD") echo "$FETCHED" ;;
-  "rev-parse HEAD") echo "$CHECKED_OUT" ;;
-  *checkout*) mkdir packaging; cp "$PAYLOAD" packaging/setup-helper ;;
-esac''')
-        (self.root / 'bin/marchybar').write_text('echo "marchybar $*" >> "$LOG"\n')
+        # Like curl -o FILE URL. The signature is whatever gh says about it.
+        self.command('curl', '''while [[ $1 != -o ]]; do shift; done
+[[ ${3##*.} != "${MISSING:-}" ]] || exit 22
+cat "$PAYLOAD" > "$2"''')
+        self.command('gh', 'exit "${SIGNATURE:-0}"')
+        self.command('sudo', '[[ -n ${DECLINED:-} ]] || cp "$HELPER_FILE" "$HELPER"')
+        shutil.copy(ROOT / 'manifest.json', self.root / 'manifest.json')
+        shutil.copy(ROOT / 'bin/release-file.sh', self.root / 'bin/release-file.sh')
+        # prepare fails like the real one until the build tools are there.
+        (self.root / 'bin/marchybar').write_text('''echo "marchybar $*" >> "$LOG"
+[[ $1 != prepare || -z ${NO_RENDERER:-} ]] || grep -q base-devel "$LOG" || exit "$NO_RENDERER"
+''')
 
     def command(self, name, body):
         file = self.root / 'stubs' / name
         file.write_text(f'#!/bin/bash\necho "{name} $*" >> "$LOG"\n{body}\n')
         file.chmod(0o755)
 
-    def install(self, *args, model='MacBookPro16,1', kernel='6.15.4-arch1-1-t2', fetched=SNAPSHOT, checked_out=SNAPSHOT, payload=None, installed=False):
+    def install(self, *args, model='MacBookPro16,1', kernel='6.15.4-arch1-1-t2', payload=CONTENT, installed=False):
         (self.root / 'model').write_text(model + '\n')
         if installed:
             shutil.copy(ROOT / 'packaging/setup-helper', self.root / 'helper')
-        script = SCRIPT.replace('/sys/devices/virtual/dmi/id/product_name', str(self.root / 'model'))
+        (self.root / 'payload').write_bytes(payload)
+        script = SCRIPT.replace(PIN['PACKAGE_SHA256'], hashlib.sha256(CONTENT).hexdigest())
+        script = script.replace('/sys/devices/virtual/dmi/id/product_name', str(self.root / 'model'))
         script = script.replace('/usr/lib/marchybar-system/setup-helper', str(self.root / 'helper'))
         # The suite may run as root in a container; the refusal has its own test.
         script = script.replace('(( EUID != 0 ))', '(( ${TEST_UID:-1000} != 0 ))')
         (self.root / 'bin/install.sh').write_text(script)
         result = subprocess.run(
             ['/bin/bash', str(self.root / 'bin/install.sh'), *args], capture_output=True, text=True, timeout=20,
-            env={'HOME': str(self.root / 'home'), 'PATH': f'{self.root}/stubs:/usr/bin:/bin', 'LOG': str(self.log), 'KERNEL': kernel, 'FETCHED': fetched, 'CHECKED_OUT': checked_out,
-                 'TMPDIR': str(self.root / 'tmp'), 'PAYLOAD': str(payload or ROOT / 'packaging/setup-helper'), **self.env})
-        self.assertEqual(list((self.root / 'tmp').iterdir()), [], 'the build folder is removed')
+            env={'HOME': str(self.root / 'home'), 'PATH': f'{self.root}/stubs:/usr/bin:/bin', 'LOG': str(self.log), 'KERNEL': kernel, 'TMPDIR': str(self.root / 'tmp'), 'PAYLOAD': str(self.root / 'payload'),
+                 'HELPER': str(self.root / 'helper'), 'HELPER_FILE': str(ROOT / 'packaging/setup-helper'), **self.env})
+        self.assertEqual(list((self.root / 'tmp').iterdir()), [], 'the download folder is removed')
         return result, self.log.read_text().splitlines()
 
     env = {}
 
-    def test_pin_matches_the_helper_this_version_expects(self):
-        self.assertRegex(SNAPSHOT, r'^[0-9a-f]{40}$')
+    def test_pins_match_the_helper_this_version_expects(self):
+        self.assertRegex(PIN['SNAPSHOT'], r'^[0-9a-f]{40}$')
+        self.assertRegex(PIN['PACKAGE_SHA256'], r'^[0-9a-f]{64}$')
         actual = hashlib.sha256((ROOT / 'packaging/setup-helper').read_bytes()).hexdigest()
-        self.assertEqual(HELPER_SHA256, actual, 'packaging/ changed: pin bin/install.sh to the commit with that change')
+        self.assertEqual(PIN['HELPER_SHA256'], actual, 'packaging/ changed: pin bin/install.sh to the commit with that change')
         self.assertIn(actual, (ROOT / 'bin/system-action.py').read_text())
 
     def test_whole_setup_in_order(self):
         result, log = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
-        wanted = ['omarchy pkg add', f'git fetch -q --depth 1 https://github.com/thomasbrugman/MarchyBar.git {SNAPSHOT}',
-                  'git rev-parse', 'makepkg --syncdeps --install', 'marchybar setup', 'marchybar status', 'marchybar enable']
+        url = f"https://github.com/thomasbrugman/MarchyBar/releases/download/v{VERSION}/{PIN['PACKAGE']}"
+        wanted = ['omarchy pkg add git', 'marchybar prepare', 'curl ', 'gh attestation verify', f"sudo pacman -U -- {PIN['PACKAGE']}",
+                  'marchybar setup', 'marchybar status', 'marchybar enable']
         places = [next(i for i, line in enumerate(log) if line.startswith(start)) for start in wanted]
         self.assertEqual(places, sorted(places))
+        self.assertNotIn('base-devel', '\n'.join(log), 'nothing is compiled, so no compiler is installed')
+        self.assertEqual([line.split()[-1] for line in log if line.startswith('curl')], [url, f'{url}.sigstore.json'])
 
-    def test_installed_package_is_not_built_again(self):
+    def test_signature_must_come_from_the_release_workflow_for_this_release(self):
+        _, log = self.install()
+        check = next(line for line in log if line.startswith('gh '))
+        for wanted in ['--repo thomasbrugman/MarchyBar ', '--signer-workflow thomasbrugman/MarchyBar/.github/workflows/release.yml ',
+                       f'--source-ref refs/tags/v{VERSION} ', '--deny-self-hosted-runners', f"--bundle {PIN['PACKAGE']}.sigstore.json"]:
+            self.assertIn(wanted, check)
+        self.assertTrue((ROOT / '.github/workflows/release.yml').is_file())
+
+    def test_installed_package_is_not_downloaded_again(self):
         result, log = self.install(installed=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse([line for line in log if line.startswith(('git', 'makepkg'))])
+        self.assertFalse([line for line in log if line.startswith(('curl', 'gh', 'sudo'))])
         self.assertIn('marchybar setup', log)
 
     def refused(self, log):
-        self.assertFalse([line for line in log if line.startswith(('makepkg', 'marchybar'))])
+        self.assertFalse([line for line in log if line.startswith(('sudo', 'marchybar')) and line != 'marchybar prepare'])
 
-    def test_another_commit_is_refused(self):
-        for wrong in ['fetched', 'checked_out']:
-            with self.subTest(wrong):
-                result, log = self.install(**{wrong: '0' * 40})
+    def test_bad_downloads_are_never_installed(self):
+        for name, env, payload in [('no package', {'MISSING': 'zst'}, CONTENT), ('no signature', {'MISSING': 'json'}, CONTENT),
+                                   ('other content', {}, b'something else'), ('bad signature', {'SIGNATURE': '1'}, CONTENT)]:
+            with self.subTest(name):
+                self.log.write_text('')
+                self.env = env
+                result, log = self.install(payload=payload)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('Nothing was installed', result.stderr)
                 self.refused(log)
 
-    def test_changed_helper_is_refused(self):
-        changed = self.root / 'changed'
-        changed.write_text('#!/bin/sh\n')
-        result, log = self.install(payload=changed)
+    def test_build_tools_only_when_the_ready_made_renderer_does_not_work(self):
+        self.env = {'NO_RENDERER': '3'}
+        result, log = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([line for line in log if 'prepare' in line or 'base-devel' in line],
+                         ['marchybar prepare', 'omarchy pkg add npm base-devel pkgconf', 'marchybar prepare'])
+
+    def test_broken_renderer_stops_setup(self):
+        self.env = {'NO_RENDERER': '1'}
+        result, log = self.install()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Nothing was installed', result.stderr)
         self.refused(log)
 
-    def test_failed_build_stops_setup(self):
-        self.command('makepkg', 'exit 1')
+    def test_declined_package_stops_setup(self):
+        self.env = {'DECLINED': '1'}
         result, log = self.install()
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('marchybar setup', log)
@@ -110,7 +140,7 @@ esac''')
     def test_computer_without_touch_bar_only_gets_packages(self):
         result, log = self.install(model='Other')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(log), 1)
+        self.assertEqual([line.split()[0] for line in log], ['omarchy', 'marchybar'])
 
     def test_marchybar_command_is_added_without_replacing_your_own(self):
         link, target = self.root / 'home/.local/bin/marchybar', str(self.root / 'bin/marchybar')

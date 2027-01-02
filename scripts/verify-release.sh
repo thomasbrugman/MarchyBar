@@ -17,7 +17,7 @@ grep -q "^## $version — " CHANGELOG.md || stop "CHANGELOG.md has no section fo
 if git rev-parse --verify --quiet origin/release >/dev/null; then
   git merge-base --is-ancestor origin/release "$commit" || stop "$tag is older than the current release, or on another line."
 fi
-# Setup builds the system package from this commit, so it has to stay reachable.
+# The system package is built from this commit, so it has to stay reachable.
 snapshot=$(sed -n 's/^SNAPSHOT=//p' bin/install.sh)
 git merge-base --is-ancestor "$snapshot" "$commit" || stop "bin/install.sh is pinned to a commit outside this release."
 echo "$tag can be released from $commit."

@@ -37,3 +37,32 @@ jobs:
       - run: python tests/qml/clipboard.py
         env:
           QT_QPA_PLATFORM: offscreen
+  package:
+    # The system package has to come out byte for byte as bin/install.sh expects.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/build-system-package.sh package
+      - run: python3 tests/install_test.py
+  renderer:
+    # The same for the renderer and bin/marchybar. Then run it on today's Arch.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: scripts/build-renderer.sh renderer
+      - name: Run the tests with it on Arch
+        # Without a compiler, which only the cache tests need. They run in the backend job.
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -e MARCHYBAR_NATIVE_PATH=/src/renderer/marchybar-renderer-x86_64.node archlinux:latest /bin/bash -euc '
+            pacman -Syu --noconfirm --needed nodejs cairo libdrm pango librsvg ttf-dejavu git python >/dev/null
+            cp -r /src /tmp/marchybar
+            cd /tmp/marchybar
+            rm tests/cache-cli.test.mjs
+            node --test tests/*.test.mjs'

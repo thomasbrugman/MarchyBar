@@ -7,6 +7,20 @@ Snapshot: 29 December 2026. This is a working first implementation, not a claim 
 - **Run in the Omarchy 4.6.3 shell**, headless, with `hyprctl` stubbed and a pretend T2 Mac. With packages missing, the setup page opened by itself, the bar icon stayed on "Needs setup", clicking it opened setup, and **Set up** started the terminal. Once the packages were there, the renderer built and the message went away. Choosing Firefox on the Apps page moved it above **Web browsers**.
 - **Not tested.** A physical Touch Bar, and a complete run of setup on a real Omarchy computer. `tests/install_test.py` covers the `marchybar` command with stand-ins.
 
+## Ready-made renderer — 1 January 2027
+
+- **Reproducible build.** Two runs of `scripts/build-renderer.sh` gave the same file. Checks build it again on every change.
+- **Newer systems.** Built on Ubuntu 24.04, it passed the hardware-free tests that use it on Ubuntu 26.04 (glibc 2.43) with Node 22.22.2, 24.24.0 and 26.15.1. Checks run the same tests on current Arch.
+- **Choosing and falling back.** `tests/renderer_test.py` covers a failed download, other content, a bad signature, a file that doesn't load, another processor, changed sources and a missing compiler. The download and the signature check are stand-ins there.
+- **Not tested.** The real download and signature, which first exist with the next release, and a physical Touch Bar.
+
+## Signed system package — 1 January 2027
+
+- **Reproducible build.** `scripts/build-system-package.sh` gave the same file in repeated runs, also with one CPU and another umask. Checks build it again on every change.
+- **Real package manager.** `pacman -U` installed the package in an Arch container without network, with dependency checks off. `pacman -Qkk` found no altered files, and the installed helper passed its own integrity check, then refused the container because it is not a T2 Mac.
+- **Signature check.** The `gh attestation verify` options that setup uses were run, logged out, on a package that another project's workflow had signed the same way. They accepted it, and refused it for another repository, workflow or tag, and after a change to the file.
+- **Not tested.** Signing MarchyBar's own package, which first happens on the next release, and downloading and installing it on a real Omarchy computer. If signing or the check fails in the release workflow, `release` does not move.
+
 ## Editor rebuild — 1 January 2027
 
 - **Run in the Omarchy 4.6.3 shell.** The plugin was loaded by Omarchy's own shell (Quickshell 0.3.2, Qt 6.12.1, software rendering) in a headless Sway session, with `hyprctl` stubbed. The editor, bar panel, menus, dialogs, drag to reorder, key recording, saving and trying were used with a virtual mouse and keyboard, in a dark and a light theme, with square and round corners, and at 980×680. "Touch Bar on" and the setup steps were shown by faking the hardware report.
