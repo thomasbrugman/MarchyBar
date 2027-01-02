@@ -2,6 +2,13 @@
 
 Snapshot: 29 December 2026. This is a working first implementation, not a claim that eight physical machines were tested.
 
+## Ready-made renderer — 1 January 2027
+
+- **Reproducible build.** Two runs of `scripts/build-renderer.sh` gave the same file. Checks build it again on every change.
+- **Newer systems.** Built on Ubuntu 24.04, it passed the hardware-free tests that use it on Ubuntu 26.04 (glibc 2.43) with Node 22.22.2, 24.24.0 and 26.15.1. Checks run the same tests on current Arch.
+- **Choosing and falling back.** `tests/renderer_test.py` covers a failed download, other content, a bad signature, a file that doesn't load, another processor, changed sources and a missing compiler. The download and the signature check are stand-ins there.
+- **Not tested.** The real download and signature, which first exist with the next release, and a physical Touch Bar.
+
 ## Signed system package — 1 January 2027
 
 - **Reproducible build.** `scripts/build-system-package.sh` gave the same file in repeated runs, also with one CPU and another umask. Checks build it again on every change.

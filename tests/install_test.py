@@ -35,7 +35,11 @@ cat "$PAYLOAD" > "$2"''')
         self.command('gh', 'exit "${SIGNATURE:-0}"')
         self.command('sudo', '[[ -n ${DECLINED:-} ]] || cp "$HELPER_FILE" "$HELPER"')
         shutil.copy(ROOT / 'manifest.json', self.root / 'manifest.json')
-        (self.root / 'bin/marchybar').write_text('echo "marchybar $*" >> "$LOG"\n')
+        shutil.copy(ROOT / 'bin/release-file.sh', self.root / 'bin/release-file.sh')
+        # prepare fails like the real one until the build tools are there.
+        (self.root / 'bin/marchybar').write_text('''echo "marchybar $*" >> "$LOG"
+[[ $1 != prepare || -z ${NO_RENDERER:-} ]] || grep -q base-devel "$LOG" || exit "$NO_RENDERER"
+''')
 
     def command(self, name, body):
         file = self.root / 'stubs' / name
@@ -73,10 +77,11 @@ cat "$PAYLOAD" > "$2"''')
         result, log = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
         url = f"https://github.com/thomasbrugman/MarchyBar/releases/download/v{VERSION}/{PIN['PACKAGE']}"
-        wanted = ['omarchy pkg add git', 'omarchy pkg add github-cli', 'curl ', 'gh attestation verify', f"sudo pacman -U -- {PIN['PACKAGE']}",
+        wanted = ['omarchy pkg add git', 'marchybar prepare', 'curl ', 'gh attestation verify', f"sudo pacman -U -- {PIN['PACKAGE']}",
                   'marchybar setup', 'marchybar status', 'marchybar enable']
         places = [next(i for i, line in enumerate(log) if line.startswith(start)) for start in wanted]
         self.assertEqual(places, sorted(places))
+        self.assertNotIn('base-devel', '\n'.join(log), 'nothing is compiled, so no compiler is installed')
         self.assertEqual([line.split()[-1] for line in log if line.startswith('curl')], [url, f'{url}.sigstore.json'])
 
     def test_signature_must_come_from_the_release_workflow_for_this_release(self):
@@ -94,7 +99,7 @@ cat "$PAYLOAD" > "$2"''')
         self.assertIn('marchybar setup', log)
 
     def refused(self, log):
-        self.assertFalse([line for line in log if line.startswith(('sudo', 'marchybar'))])
+        self.assertFalse([line for line in log if line.startswith(('sudo', 'marchybar')) and line != 'marchybar prepare'])
 
     def test_bad_downloads_are_never_installed(self):
         for name, env, payload in [('no package', {'MISSING': 'zst'}, CONTENT), ('no signature', {'MISSING': 'json'}, CONTENT),
@@ -106,6 +111,19 @@ cat "$PAYLOAD" > "$2"''')
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('Nothing was installed', result.stderr)
                 self.refused(log)
+
+    def test_build_tools_only_when_the_ready_made_renderer_does_not_work(self):
+        self.env = {'NO_RENDERER': '3'}
+        result, log = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([line for line in log if 'prepare' in line or 'base-devel' in line],
+                         ['marchybar prepare', 'omarchy pkg add npm base-devel pkgconf', 'marchybar prepare'])
+
+    def test_broken_renderer_stops_setup(self):
+        self.env = {'NO_RENDERER': '1'}
+        result, log = self.install()
+        self.assertNotEqual(result.returncode, 0)
+        self.refused(log)
 
     def test_declined_package_stops_setup(self):
         self.env = {'DECLINED': '1'}
@@ -122,7 +140,7 @@ cat "$PAYLOAD" > "$2"''')
     def test_computer_without_touch_bar_only_gets_packages(self):
         result, log = self.install(model='Other')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(log), 1)
+        self.assertEqual([line.split()[0] for line in log], ['omarchy', 'marchybar'])
 
     def test_root_and_arguments_are_refused(self):
         result, log = self.install('--force')
