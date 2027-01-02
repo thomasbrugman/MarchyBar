@@ -5,10 +5,17 @@ FROM docker.io/library/archlinux:base-devel@sha256:b24d40a3edadc14246e3a45f250e9
 ARG ARCH_SNAPSHOT=2027/01/01
 # Omarchy v4.6.3, a commit of github.com/omacom/omarchy.
 ARG OMARCHY_COMMIT=470ba00c2fc246eaa5903863d9a81c48225687e1
-RUN if [[ $ARCH_SNAPSHOT == latest ]]; then server='https://geo.mirror.pkgbuild.com/$repo/os/$arch'; \
-    else server="https://archive.archlinux.org/repos/$ARCH_SNAPSHOT/\$repo/os/\$arch"; fi; \
-  echo "Server = $server" > /etc/pacman.d/mirrorlist; \
-  pacman -Syyuu --noconfirm --needed \
+# The archive decides the versions, but it is slow and sometimes stalls. So the packages come from
+# a normal mirror while that still has most of them, and a retry continues where it stopped.
+# pacman checks each package against the archive's list.
+RUN mirror='Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch'; \
+  archive="Server = https://archive.archlinux.org/repos/$ARCH_SNAPSHOT/\$repo/os/\$arch"; \
+  if [[ $ARCH_SNAPSHOT == latest ]]; then archive=$mirror; fi; \
+  retry() { for try in 1 2 3 4; do "$@" && return; sleep $((try * 5)); done; return 1; }; \
+  echo "$archive" > /etc/pacman.d/mirrorlist \
+  && retry pacman -Syy \
+  && printf '%s\n' "$mirror" "$archive" > /etc/pacman.d/mirrorlist \
+  && retry pacman -Suu --noconfirm --needed \
     quickshell qt6-declarative qt6-imageformats qt6-multimedia qt6-svg qt6-wayland \
     nodejs npm cairo libdrm pango librsvg python git jq socat \
     sway grim wtype wlr-protocols python-pywayland imagemagick ttf-jetbrains-mono-nerd >/dev/null \
