@@ -117,7 +117,7 @@ Item {
 
   Process {
     id: daemon
-    command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "daemon"]
+    command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "daemon", "--parent", String(Quickshell.processId)]
     stderr: SplitParser { onRead: data => root.readBuildOutput(data) }
     onExited: function(exitCode) { if (exitCode !== 0 && !root.connected) root.error = root.buildMessage }
   }
