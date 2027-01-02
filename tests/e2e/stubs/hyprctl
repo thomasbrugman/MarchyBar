@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Hyprland needs a graphics card, so the tests answer for it. See Hyprland in desktop.py."""
+import json
+import os
+import socket
+import sys
+
+directory = f"{os.environ['XDG_RUNTIME_DIR']}/hypr/{os.environ['HYPRLAND_INSTANCE_SIGNATURE']}"
+with socket.socket(socket.AF_UNIX) as client:
+    client.connect(f"{directory}/.socket.sock")
+    words = [word for word in sys.argv[1:] if not word.startswith("-")]
+    client.sendall(("j/" + " ".join(words)).encode())
+    client.shutdown(socket.SHUT_WR)
+    reply = b"".join(iter(lambda: client.recv(65536), b"")).decode()
+print(reply)

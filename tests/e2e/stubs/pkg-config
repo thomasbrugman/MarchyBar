@@ -1,0 +1,4 @@
+#!/bin/bash
+# Pretends that MarchyBar's packages are missing until "setup" has run.
+[[ ! -e $E2E_STATE/packages-missing ]] || exit 1
+exec /usr/bin/pkg-config "$@"

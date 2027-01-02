@@ -32,7 +32,7 @@ The preset `schemaVersion` and control `protocolVersion` are independent integer
 
 Pushing the tag `vX.Y.Z` from a terminal works too. The workflow then creates the GitHub release itself.
 
-The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests and runs Omarchy's own plugin validator. It then builds `marchybar-system` and the renderer, signs them, checks the signatures and attaches the files to the GitHub release. Only if all of that passes does it move `release` to the tagged commit and mark the GitHub release as the latest one. If something fails, `release` stays where it is and the GitHub release stays a pre-release: fix it on `main` and tag a new version.
+The release workflow then checks that the tag is on `main`, matches the version files and the changelog, and comes after the current release. It builds MarchyBar, runs the tests, including the end-to-end tests, and runs Omarchy's own plugin validator. It then builds `marchybar-system` and the renderer, signs them, checks the signatures and attaches the files to the GitHub release. Only if all of that passes does it move `release` to the tagged commit and mark the GitHub release as the latest one. If something fails, `release` stays where it is and the GitHub release stays a pre-release: fix it on `main` and tag a new version.
 
 ### Marketplace verification
 
@@ -62,7 +62,17 @@ python tests/broker_test.py
 tests/test-qml.sh
 ```
 
-The QML checks require Omarchy and Quickshell. Backend tests and the device-helper fixtures run without Touch Bar hardware. CI builds the native addon and runs those hardware-free tests on Node 22 and 24. QML and physical-device checks remain separate; see [validation](docs/VALIDATION.md).
+`tests/test-qml.sh` requires Omarchy and Quickshell. Backend tests and the device-helper fixtures run without Touch Bar hardware.
+
+With Docker, you can run everything that needs Omarchy on any Linux computer:
+
+```sh
+tests/e2e/run.sh
+```
+
+This starts Omarchy's own shell in a container, without a screen. It runs `tests/test-qml.sh` there, and then uses MarchyBar the way a person does, with a mouse and a keyboard: install it, set it up, edit layouts, switch with apps, restart, update, lock and remove. Screenshots and logs are in `artifacts/e2e`. Hyprland and the setup terminal are stand-ins, and there is no Touch Bar; see [validation](docs/VALIDATION.md).
+
+CI runs all of this on every pull request, and before a release. Pull requests use a fixed Omarchy version and a fixed day of Arch packages, both in `tests/e2e/Dockerfile`, so they only fail because of their own changes. Every Monday the released version is tested with the newest Omarchy and Arch instead. If that run fails, something outside this repository changed: update the versions in the Dockerfile together with the fix.
 
 Validate a clean package, excluding local dependencies and build symlinks:
 
