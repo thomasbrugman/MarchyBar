@@ -42,7 +42,12 @@ Item {
     transport = socketComponent.createObject(root)
   }
   function request(method, params, callback, revision) {
-    if (!connected) { error = "The backend is still starting."; if (callback) callback(false, error); return }
+    if (!connected) {
+      // Keep the reason it can't start, such as missing packages.
+      if (!error) error = "The backend is still starting."
+      if (callback) callback(false, error)
+      return
+    }
     var id = nextId++
     pending[id] = {callback:callback, method:method}
     transport.write(JSON.stringify({ id: id, method: method, params: params || {}, revision: revision === undefined ? snapshot.revision : revision }) + "\n")
@@ -78,10 +83,29 @@ Item {
       muted: String(Commons.Color.muted), urgent: String(Commons.Color.urgent), selected: String(Qt.tint(Commons.Color.background, Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.14))),
       fontFamily: Style.font.family, radius: Style.cornerRadius })
   }
+  function readBuildOutput(line) {
+    buildMessage = line
+    if (/Error|failed|Missing/.test(line)) error = line
+    // The build got past the package check, so setup installed them.
+    else if (missingPackages && !/^Preparing/.test(line)) error = ""
+  }
   function startBackend() {
     if (pluginRoot && !daemon.running && !connected) daemon.running = true
   }
   readonly property bool missingPackages: !connected && /^Missing packages/.test(error)
+  // Without its packages the backend can't start to say that setup is needed.
+  readonly property string status: missingPackages ? "setup-required" : snapshot.status || "starting"
+  // At login the device service can start after the shell, so setup that was
+  // finished before must not count as new.
+  readonly property bool neverSetUp: status === "setup-required" && !(snapshot.hardware || {}).helperPackage
+  onNeverSetUpChanged: if (neverSetUp) welcome.restart()
+  // Open the setup page by itself, once. The marker makes sure of that.
+  Timer { id: welcome; interval: 1000; onTriggered: if (root.neverSetUp && root.shell && !root.editorOpen) firstRun.running = true }
+  Process {
+    id: firstRun
+    command: ["/bin/bash", "-c", 'dir="${XDG_STATE_HOME:-$HOME/.local/state}/marchybar"; mkdir -p -- "$dir" && set -o noclobber && : 2>/dev/null > "$dir/setup-shown"']
+    onExited: function(exitCode) { if (exitCode === 0) root.shell.summon("io.github.thomasbrugman.marchybar", JSON.stringify({ page: "device" })) }
+  }
   function setupSystem() { runInTerminal("MarchyBar Setup", ["install"]) }
   // The terminal must outlive this service when an update restarts the shell.
   function updateSystem(withOmarchy) { runInTerminal("MarchyBar Update", withOmarchy ? ["update", "--with-omarchy"] : ["update"]) }
@@ -94,7 +118,7 @@ Item {
   Process {
     id: daemon
     command: ["/bin/bash", root.pluginRoot + "/bin/marchybar", "daemon"]
-    stderr: SplitParser { onRead: data => { root.buildMessage = data; if (/Error|failed|Missing/.test(data)) root.error = data } }
+    stderr: SplitParser { onRead: data => root.readBuildOutput(data) }
     onExited: function(exitCode) { if (exitCode !== 0 && !root.connected) root.error = root.buildMessage }
   }
   Component {

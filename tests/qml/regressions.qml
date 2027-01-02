@@ -326,6 +326,11 @@ ShellRoot {
       editor.tab=1;wait(10);editor.setRuleApp(0,editor.customAppPattern);wait(10);verify(editor.promptVisible)
       type(named("promptField"),"*.foo*");keyClick(Qt.Key_Return);wait(10);compare(editor.ruleDraft[0].app,"*.foo*")
     }
+    function test_appRule_movesAboveItsGroup() {
+      editor.tab=1;wait(10);editor.addRule();editor.setRuleApp(1,"*firefox*")
+      compare(editor.editedRules[0].app,"*firefox*");compare(editor.editedRules[1].id,"browser");verify(/Web browsers/.test(editor.notice))
+      editor.addRule();editor.setRuleApp(2,"*slack*");compare(editor.editedRules[2].app,"*slack*")
+    }
     function test_openOnPage() { editor.open('{"page":"device"}');compare(editor.tab,2);editor.open("{}");compare(editor.tab,2);editor.open("not json");compare(editor.tab,2) }
     function test_followApps() {
       var next=editor.copy(backend.snapshot);next.activePreset="test";next.settings.automatic=true;next.settings.pinnedPreset=null;backend.snapshot=next

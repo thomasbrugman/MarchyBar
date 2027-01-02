@@ -31,6 +31,17 @@ install_system_package() (
   sudo pacman -U -- "$PACKAGE"
 )
 
+# So that `marchybar` works in a terminal. Leaves a file of your own alone.
+add_command() {
+  local link=$HOME/.local/bin/marchybar
+  if [[ -L $link && $(readlink -- "$link") == */bin/marchybar || ! -e $link && ! -L $link ]]; then
+    mkdir -p -- "${link%/*}"
+    ln -sfn -- "$ROOT/bin/marchybar" "$link"
+  else
+    echo "$link is not from MarchyBar, so setup left it alone."
+  fi
+}
+
 prepare_renderer() {
   local status=0
   /bin/bash "$ROOT/bin/marchybar" prepare || status=$?
@@ -47,6 +58,7 @@ main() {
 
   step 'Checking the packages MarchyBar needs'
   omarchy pkg add "${PACKAGES[@]}"
+  add_command
 
   step 'Getting the Touch Bar renderer'
   prepare_renderer || stop 'The renderer could not be prepared. Nothing else was changed. Run setup again to retry.'

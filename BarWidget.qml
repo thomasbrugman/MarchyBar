@@ -4,13 +4,14 @@ import qs.Ui as Ui
 import "editor"
 import "editor/Catalog.js" as Catalog
 
-// The icon in the Omarchy bar. Left click opens the quick panel, right click the editor.
+// The icon in the Omarchy bar. Left click opens the quick panel, or the
+// setup page until setup is done. Right click opens the editor.
 Ui.Panel {
   id: root
   moduleName: "io.github.thomasbrugman.marchybar"
   ipcTarget: "marchybar.panel"
   readonly property var service: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
-  readonly property string status: service ? service.snapshot.status || "starting" : "starting"
+  readonly property string status: service ? service.status : "starting"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
   function edit(page) { close(); if (bar && bar.shell) bar.shell.summon(moduleName, JSON.stringify(page ? { page: page } : {})) }
@@ -23,7 +24,7 @@ Ui.Panel {
     dimmed: root.status === "disabled" || root.status === "available"
     active: ["setup-required", "wrong-kernel", "error"].includes(root.status)
     tooltipText: root.opened ? "" : "Touch Bar · " + Catalog.status(root.status).text
-    onPressed: code => { if (code === Qt.RightButton) root.edit(""); else if (code === Qt.LeftButton) root.toggle() }
+    onPressed: code => { if (code === Qt.RightButton) root.edit(""); else if (code === Qt.LeftButton) { if (root.status === "setup-required") root.edit("device"); else root.toggle() } }
   }
   Ui.KeyboardPanel {
     id: panel

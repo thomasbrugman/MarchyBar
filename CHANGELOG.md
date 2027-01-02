@@ -4,6 +4,10 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 
 ## Unreleased
 
+- Show **Needs setup** and a **Set up** button everywhere while packages are missing. Before, the bar icon and the **Touch Bar** page said "Starting" and stayed there.
+- Open the setup page by itself the first time. Until setup is done, clicking the bar icon opens that page too.
+- Setup adds the `marchybar` command to `~/.local/bin`, so the commands in the README work in a terminal.
+- Choosing an app on the **Apps** page moves its row above a group that already matches it, such as **Web browsers**. Before, the group won and the new row did nothing.
 - Setup installs a ready-made, signed `marchybar-system` package instead of building it on your Mac. It refuses a package with another checksum, or one that this repository's release workflow did not sign for this release. Setup now also installs `github-cli`, which checks the signature without an account.
 - The Touch Bar renderer is ready-made and signed too, so the first start no longer compiles it and setup no longer installs a compiler. MarchyBar still builds it if the ready-made one doesn't work on your computer.
 

@@ -199,3 +199,21 @@ function appLabel(rule, catalog) {
   if (pattern.indexOf("|") >= 0) return rule.name || "Several apps"
   return pattern.replace(/^\*+|\*+$/g, "") || pattern
 }
+
+// backend/model.mjs matches(), for one app name. tests/catalog.test.mjs compares them.
+function matchesApp(pattern, app) {
+  return String(pattern).split("|").some(function(part) {
+    var source = part.trim().replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*").replace(/\?/g, ".")
+    return new RegExp("^" + source + "$", "i").test(app)
+  })
+}
+// The first row above `index` that already matches every app that row is for, or -1.
+function coveredBy(rules, index) {
+  var apps = String(rules[index].app || "").split("|").map(function(part) { return part.trim().replace(/^\*+|\*+$/g, "") })
+  if (apps.some(function(app) { return !app })) return -1
+  for (var i = 0; i < index; i++) {
+    var rule = rules[i]
+    if (rule.enabled && !rule.title && apps.every(function(app) { return matchesApp(rule.app, app) })) return i
+  }
+  return -1
+}

@@ -59,7 +59,7 @@ cat "$PAYLOAD" > "$2"''')
         (self.root / 'bin/install.sh').write_text(script)
         result = subprocess.run(
             ['/bin/bash', str(self.root / 'bin/install.sh'), *args], capture_output=True, text=True, timeout=20,
-            env={'PATH': f'{self.root}/stubs:/usr/bin:/bin', 'LOG': str(self.log), 'KERNEL': kernel, 'TMPDIR': str(self.root / 'tmp'), 'PAYLOAD': str(self.root / 'payload'),
+            env={'HOME': str(self.root / 'home'), 'PATH': f'{self.root}/stubs:/usr/bin:/bin', 'LOG': str(self.log), 'KERNEL': kernel, 'TMPDIR': str(self.root / 'tmp'), 'PAYLOAD': str(self.root / 'payload'),
                  'HELPER': str(self.root / 'helper'), 'HELPER_FILE': str(ROOT / 'packaging/setup-helper'), **self.env})
         self.assertEqual(list((self.root / 'tmp').iterdir()), [], 'the download folder is removed')
         return result, self.log.read_text().splitlines()
@@ -141,6 +141,19 @@ cat "$PAYLOAD" > "$2"''')
         result, log = self.install(model='Other')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([line.split()[0] for line in log], ['omarchy', 'marchybar'])
+
+    def test_marchybar_command_is_added_without_replacing_your_own(self):
+        link, target = self.root / 'home/.local/bin/marchybar', str(self.root / 'bin/marchybar')
+        self.install(model='Other')
+        self.assertEqual(str(link.readlink()), target)
+        link.unlink()
+        link.symlink_to('/old/plugin/bin/marchybar')
+        self.install(model='Other')
+        self.assertEqual(str(link.readlink()), target)
+        link.unlink()
+        link.write_text('mine')
+        result, _ = self.install(model='Other')
+        self.assertEqual((result.returncode, link.read_text()), (0, 'mine'))
 
     def test_root_and_arguments_are_refused(self):
         result, log = self.install('--force')

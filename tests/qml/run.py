@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory(prefix="marchybar qml %-そこ-") as directory:
     for name in ["editor-harness.qml", "regressions.qml", "service-integration.qml"]:
         (target / "shell.qml").write_bytes((ROOT / "tests/qml" / name).read_bytes())
         try:
-            result = subprocess.run(["qs", "-p", directory, "--no-color"], env={**os.environ, "XDG_RUNTIME_DIR": str(target / "runtime"), "MARCHYBAR_TEST_ROOT": directory, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+            result = subprocess.run(["qs", "-p", directory, "--no-color"], env={**os.environ, "XDG_RUNTIME_DIR": str(target / "runtime"), "XDG_STATE_HOME": str(target / "state"), "MARCHYBAR_TEST_ROOT": directory, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
         except subprocess.TimeoutExpired as error:
             print((error.stdout or b"").decode(errors="replace"))
             raise SystemExit("QML tests timed out") from error

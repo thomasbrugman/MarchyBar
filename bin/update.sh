@@ -26,7 +26,8 @@ update() {
       echo 'MarchyBar changed on disk, but the shell could not restart. Unlock the desktop and run: omarchy restart shell' >&2
       return 1
     fi
-    echo 'If this release changes the device helper, run: marchybar install'
+    echo 'If this release changes the device helper, run:'
+    echo "  $plugin_dir/bin/marchybar install"
   fi
   if (( rc != 0 )); then
     echo 'The MarchyBar update did not finish successfully. Review the errors above.' >&2

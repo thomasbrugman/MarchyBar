@@ -2,6 +2,11 @@
 
 Snapshot: 29 December 2026. This is a working first implementation, not a claim that eight physical machines were tested.
 
+## First-time setup — 1 January 2027
+
+- **Run in the Omarchy 4.6.3 shell**, headless, with `hyprctl` stubbed and a pretend T2 Mac. With packages missing, the setup page opened by itself, the bar icon stayed on "Needs setup", clicking it opened setup, and **Set up** started the terminal. Once the packages were there, the renderer built and the message went away. Choosing Firefox on the Apps page moved it above **Web browsers**.
+- **Not tested.** A physical Touch Bar, and a complete run of setup on a real Omarchy computer. `tests/install_test.py` covers the `marchybar` command with stand-ins.
+
 ## Ready-made renderer — 1 January 2027
 
 - **Reproducible build.** Two runs of `scripts/build-renderer.sh` gave the same file. Checks build it again on every change.

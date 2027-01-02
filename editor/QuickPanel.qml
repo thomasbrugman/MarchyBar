@@ -13,7 +13,7 @@ Ui.PanelKeyCatcher {
   readonly property var model: service ? service.snapshot : ({})
   readonly property var settings: model.settings || ({})
   readonly property var hardware: model.hardware || ({})
-  readonly property string status: model.status || "starting"
+  readonly property string status: service && service.status || model.status || "starting"
   readonly property bool following: Boolean(settings.automatic && !settings.pinnedPreset)
   readonly property bool setUp: Boolean(hardware.supported && hardware.t2Kernel && hardware.broker)
   readonly property var rows: [{ id: "", name: "Switch with apps" }].concat(model.presets || [])
@@ -56,7 +56,7 @@ Ui.PanelKeyCatcher {
       }
     }
 
-    PrimaryButton { objectName: "quickSetup"; visible: Boolean(root.hardware.supported) && !root.setUp; Layout.fillWidth: true; text: "Finish setup"; onClicked: root.editRequested("device") }
+    PrimaryButton { objectName: "quickSetup"; visible: root.status === "setup-required" || Boolean(root.hardware.supported) && !root.setUp; Layout.fillWidth: true; text: "Finish setup"; onClicked: root.editRequested("device") }
 
     RowLayout {
       visible: root.setUp

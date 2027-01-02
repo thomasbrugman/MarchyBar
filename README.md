@@ -33,7 +33,7 @@ Start with a working T2 Linux installation of Omarchy. MarchyBar does not replac
    omarchy plugin add https://github.com/thomasbrugman/MarchyBar --enable
    ```
 
-2. Right-click the MarchyBar icon in the Omarchy bar to open the editor, and choose **Set up**.
+2. The MarchyBar window opens by itself. Choose **Set up**. If you closed it, click the MarchyBar icon (three sliders) in the Omarchy bar.
 
 Setup opens a terminal, does the rest and turns the Touch Bar on. It asks for your password to install packages, and once more to give MarchyBar access to the Touch Bar. You can run the same setup with `marchybar install`, and it is safe to run again.
 
@@ -87,7 +87,7 @@ The renderer and all user actions run as your desktop user. The helper authentic
 - **Use this layout** shows the saved layout in every app. Turn **Switch with apps** back on to follow the app you are in.
 - The **⋯** menu duplicates, exports or deletes a layout. A layout that came with MarchyBar has **Restore original…** instead of delete. **New → Import from file…** loads a `.json` layout. An imported layout can contain buttons that run commands, so only import files you trust.
 
-**Apps.** Choose an app and the layout it should show. Groups such as web browsers are built in, and installed apps are listed by name. If several rows match, the top one wins. The search button on a row narrows it to windows with a certain title, and **Custom pattern…** accepts the `*`, `?` and `|` syntax. **Every other app** sets the layout for the rest.
+**Apps.** Choose an app and the layout it should show. Groups such as web browsers are built in, and installed apps are listed by name. If several rows match, the top one wins, so an app you choose moves above a group that already includes it. The search button on a row narrows it to windows with a certain title, and **Custom pattern…** accepts the `*`, `?` and `|` syntax. **Every other app** sets the layout for the rest.
 
 **Touch Bar.** Turn it on or off, set the brightness and choose when it dims and turns off. 0% turns the light off. On a Mac that isn't set up yet, this page shows what is missing and has the **Set up** button.
 
@@ -101,7 +101,7 @@ The Developer layout's Find and Save buttons send `Ctrl+F` and `Ctrl+S` to the f
 
 ## Command line
 
-The installed entry point is `~/.config/omarchy/plugins/io.github.thomasbrugman.marchybar/bin/marchybar`. You may symlink **this executable** into `~/.local/bin`; don't put symlinks inside the plugin directory.
+Setup adds the `marchybar` command to `~/.local/bin`, as a link to `~/.config/omarchy/plugins/io.github.thomasbrugman.marchybar/bin/marchybar`. If a terminal says `command not found`, for example because you set MarchyBar up with an older version, run that file with `install` once. Don't put symlinks inside the plugin directory.
 
 ```sh
 marchybar open
@@ -159,6 +159,7 @@ Disabling the Touch Bar closes the renderer and restores the previous USB mode a
 ```sh
 marchybar disable
 marchybar uninstall-system
+rm -f ~/.local/bin/marchybar
 omarchy plugin remove io.github.thomasbrugman.marchybar --yes
 ```
 
@@ -167,7 +168,7 @@ After `uninstall-system` succeeds, remove the system package with `sudo pacman -
 These stay behind, and you can delete them yourself:
 
 - `~/.config/marchybar`: your layouts, app rules and settings.
-- `~/.local/state/marchybar`: a backup of the last working configuration.
+- `~/.local/state/marchybar`: a backup of the last working configuration, and a note that the setup page was shown.
 - `~/.cache/marchybar`: the built renderer.
 - The packages that setup installed, because other programs may use them.
 
