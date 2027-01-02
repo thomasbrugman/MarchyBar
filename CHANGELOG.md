@@ -10,6 +10,7 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 - Choosing an app on the **Apps** page moves its row above a group that already matches it, such as **Web browsers**. Before, the group won and the new row did nothing.
 - Setup installs a ready-made, signed `marchybar-system` package instead of building it on your Mac. It refuses a package with another checksum, or one that this repository's release workflow did not sign for this release. Setup now also installs `github-cli`, which checks the signature without an account.
 - The Touch Bar renderer is ready-made and signed too, so the first start no longer compiles it and setup no longer installs a compiler. MarchyBar still builds it if the ready-made one doesn't work on your computer.
+- Stop the backend when the Omarchy shell crashes or is killed. Before, it kept running and the next shell used it, even after an update.
 
 ## 1.3.0 — 2027-01-01
 

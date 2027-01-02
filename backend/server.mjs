@@ -334,5 +334,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const get = flag => { const i = process.argv.indexOf(flag); return i < 0 ? undefined : process.argv[i + 1]; };
   const app = new MarchyBar({ socketPath: get('--socket'), configDir: get('--config'), stateDir: get('--state'), previewOnly: process.argv.includes('--preview'), live: !process.argv.includes('--no-live') });
   app.start().then(() => console.error(`MarchyBar ready: ${app.socketPath}`)).catch(e => { console.error(e.message); process.exitCode = 1; app.previewDisplay.close(); });
-  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => app.stop().then(() => process.exit(0)));
+  const quit = () => app.stop().then(() => process.exit(0));
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, quit);
+  // A shell that crashes or is killed can't stop this process. Without this, the next shell
+  // would use this old backend, also after an update.
+  const parent = Number(get('--parent'));
+  if (parent) setInterval(() => { if (process.ppid !== parent) quit(); }, 500).unref();
 }

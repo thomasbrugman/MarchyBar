@@ -391,3 +391,19 @@ test('#13 failed preset.delete broadcasts the reconciled partial writes and revi
   assert.equal(state.settings.pinnedPreset, target.id); assert.equal(state.rules[0].preset, 'everyday');
   assert.equal((await request('settings.save', { settings: { brightness: 42 } }, { revision })).ok, false);
 });
+
+test('the backend stops when the shell that started it is killed', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'marchybar-parent-')), socketPath = path.join(dir, 'control.sock');
+  const server = new URL('../backend/server.mjs', import.meta.url).pathname;
+  const shell = spawn('/bin/sh', ['-c', '"$0" "$1" --preview --no-live --socket "$2/control.sock" --config "$2/config" --state "$2/state" --parent $$ & echo $!; wait', process.execPath, server, dir], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const pid = Number(String((await once(shell.stdout, 'data'))[0]));
+  const running = () => { try { process.kill(pid, 0); return !/^State:\s+Z/m.test(fs.readFileSync(`/proc/${pid}/status`, 'utf8')); } catch { return false; } };
+  const until = async (check, what) => { for (let i = 0; i < 100; i++) { if (check()) return; await delay(100); } assert.fail(what); };
+  t.after(() => { if (running()) process.kill(pid, 'SIGKILL'); fs.rmSync(dir, { recursive: true, force: true }); });
+  await until(() => fs.existsSync(socketPath), 'the backend did not start');
+  await delay(1200);
+  assert.ok(running(), 'the backend stopped while its shell was running');
+  shell.kill('SIGKILL');
+  await until(() => !running(), 'the backend kept running');
+  assert.ok(!fs.existsSync(socketPath));
+});

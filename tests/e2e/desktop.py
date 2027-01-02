@@ -189,7 +189,7 @@ class Desktop:
         raise AssertionError("Sway has no session bus")
 
     def start_shell(self):
-        self.spawn("shell", "quickshell", "--no-color", "-n", "-p", str(self.omarchy / "shell"))
+        self.shell = self.spawn("shell", "quickshell", "--no-color", "-n", "-p", str(self.omarchy / "shell"))
 
     def set_theme_files(self, name):
         theme = self.home / ".local/state/omarchy/current/theme"

@@ -277,7 +277,19 @@ class MarchyBar(unittest.TestCase):
         for key in ["presets", "rules", "settings", "activePreset"]:
             self.assertEqual(after[key], before[key])
 
-    def test_12_update(self):
+    def test_12_killed_shell(self):
+        """When the shell is killed, its backend stops too, and the next shell starts a new one."""
+        backend = self.backends()
+        self.desktop.shell.kill()
+        self.desktop.shell.wait(10)
+        wait(lambda: not self.backends(), "the old backend to stop", 5)
+        self.desktop.start_shell()
+        wait(lambda: self.desktop.run("omarchy-shell", "marchybar", "status", check=False), "Omarchy's shell", 40)
+        wait(lambda: self.service()["connected"] and not self.state()["locked"], "the new backend", 30)
+        self.assertEqual(len(self.backends()), 1)
+        self.assertNotEqual(self.backends(), backend)
+
+    def test_13_update(self):
         """An update gets the next version, and both the editor and the backend are the new one."""
         for name in ["manifest.json", "package.json"]:
             file = self.source / name
@@ -297,7 +309,7 @@ class MarchyBar(unittest.TestCase):
         self.desktop.key("Escape")
         wait(lambda: not self.window(), "the editor to close")
 
-    def test_13_lock(self):
+    def test_14_lock(self):
         """When Omarchy locks the screen, MarchyBar locks too and hides which app is open."""
         self.assertFalse(self.state()["locked"])
         self.assertEqual(self.desktop.ipc("lock", "lock"), "ok")
@@ -305,7 +317,7 @@ class MarchyBar(unittest.TestCase):
         self.assertEqual(state["activePreset"], "classic")
         self.assertEqual(state["data"]["app"], "")
 
-    def test_14_remove(self):
+    def test_15_remove(self):
         """`omarchy plugin remove` stops MarchyBar and keeps the layouts."""
         self.desktop.run("omarchy", "plugin", "remove", ID, "--yes")
         wait(lambda: not self.backends(), "the backend to stop")
@@ -322,7 +334,7 @@ class MarchyBar(unittest.TestCase):
                 pass
         return found
 
-    def test_15_no_hidden_errors(self):
+    def test_16_no_hidden_errors(self):
         """Nothing above made QML complain about a MarchyBar file."""
         log = (RESULTS / "shell.log").read_text(errors="replace").splitlines()
         self.assertEqual([line for line in log if ID in line and BROKEN.search(line)], [])
