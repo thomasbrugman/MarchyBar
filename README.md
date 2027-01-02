@@ -44,13 +44,20 @@ You get the latest release, not work in progress: Omarchy installs from the `rel
 ### What setup does
 
 1. Installs missing packages from the Arch repositories: `git nodejs npm base-devel pkgconf cairo libdrm pango librsvg python-gobject acl brightnessctl playerctl wtype libpulse`. MarchyBar needs Node 22.22.2, 24.15.0, or 26 and later.
-2. Builds and installs the `marchybar-system` package, which holds the only part of MarchyBar that runs as root.
+2. Downloads and installs the signed `marchybar-system` package, which holds the only part of MarchyBar that runs as root. Setup also installs `github-cli` to check the signature. You don't need a GitHub account.
 3. Installs the device helper from that package and starts it.
 4. Turns the Touch Bar on.
 
-The system package is not built from the plugin folder, because programs running as you can change that folder. Setup downloads one fixed commit of this repository, named in [`bin/install.sh`](bin/install.sh), into a new folder. It stops if the commit or the helper's checksum differs from what this version expects. `makepkg` then checks every file, and `pacman` asks before it installs.
+The system package does not come from the plugin folder, because programs running as you can change that folder. It is attached to each [release](https://github.com/thomasbrugman/MarchyBar/releases), built by GitHub from one fixed commit named in [`bin/install.sh`](bin/install.sh). Setup stops if the download's checksum differs from what this version expects, or if it was not signed by this repository's release workflow for this release. `pacman` then asks before it installs.
 
-This protects against a changed download, not against a program that already controls your account: such a program could also change the setup script. If that matters to you, or someone else administers the computer, review `packaging/` at that commit, build it with `makepkg` from your own copy, and install it with `pacman -U`. Setup then finds the package and skips that step.
+The signature is a [GitHub artifact attestation](https://docs.github.com/en/actions/concepts/security/artifact-attestations). To check a package you downloaded yourself, run this in the folder with both files from the release:
+
+```sh
+gh attestation verify marchybar-system-*.pkg.tar.zst --bundle marchybar-system-*.sigstore.json \
+  --repo thomasbrugman/MarchyBar --signer-workflow thomasbrugman/MarchyBar/.github/workflows/release.yml
+```
+
+This protects against a changed download, not against a program that already controls your account: such a program could also change the setup script. If that matters to you, or someone else administers the computer, check the package yourself as above, or review `packaging/` at that commit and build it with `makepkg` from your own copy. Install it with `pacman -U`. Setup then finds the package and skips that step.
 
 ### The protected system helper
 

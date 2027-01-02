@@ -53,9 +53,48 @@ jobs:
           package=$(mktemp -d)
           git archive HEAD | tar -x -C "$package"
           .omarchy/bin/omarchy-plugin-validate "$package"
+  package:
+    name: Build and sign the system package
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Signing uses this job's own GitHub identity, so there is no key to store or leak.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build the package that bin/install.sh expects
+        run: |
+          scripts/build-system-package.sh package
+          echo "PACKAGE=$(sed -n 's/^PACKAGE=//p' bin/install.sh)" >> "$GITHUB_ENV"
+      - name: Sign it
+        id: sign
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: package/${{ env.PACKAGE }}
+      - name: Check the signature the way setup does
+        env:
+          BUNDLE: ${{ steps.sign.outputs.bundle-path }}
+        # Without a token, like on the computer of someone who has no GitHub account.
+        run: |
+          cp -- "$BUNDLE" "package/$PACKAGE.sigstore.json"
+          cd package
+          gh attestation verify "$PACKAGE" --bundle "$PACKAGE.sigstore.json" --hostname github.com \
+            --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+            --source-ref "$GITHUB_REF" --deny-self-hosted-runners
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: system-package
+          path: package/
+          if-no-files-found: error
   publish:
     name: Publish release
-    needs: verify
+    needs: package
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -64,20 +103,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: system-package
+          path: package
+      - name: Attach the system package to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Before the branch moves, because setup downloads the package from this release.
+        # Publishing on GitHub's website creates the tag and the release together. Keep that
+        # release and its notes.
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --title "MarchyBar ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag --prerelease
+          gh release upload "$GITHUB_REF_NAME" package/* --clobber
       - name: Move the release branch to the verified commit
         # Without --force, so Git refuses anything but a step forward.
         run: git push origin "$GITHUB_SHA:refs/heads/release"
-      - name: Publish the GitHub release
+      - name: Mark the GitHub release as the latest
         env:
           GH_TOKEN: ${{ github.token }}
-        # Publishing on GitHub's website creates the tag and the release together. Keep that
-        # release and its notes, and only now mark it as the latest.
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --prerelease=false --latest
-          else
-            gh release create "$GITHUB_REF_NAME" --title "MarchyBar ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
-          fi
+        run: gh release edit "$GITHUB_REF_NAME" --prerelease=false --latest
       - name: Explain how to get this snapshot verified
         run: |
           {

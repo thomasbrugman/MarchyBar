@@ -4,6 +4,8 @@ All notable changes to MarchyBar are documented here. This project follows [Sema
 
 ## Unreleased
 
+- Setup installs a ready-made, signed `marchybar-system` package instead of building it on your Mac. It refuses a package with another checksum, or one that this repository's release workflow did not sign for this release. Setup now also installs `github-cli`, which checks the signature without an account.
+
 ## 1.3.0 — 2027-01-01
 
 - Rebuild the editor. You now edit the Touch Bar itself: click a widget to change it, drag it to move it, drag its edge to resize it. Three pages, **Layouts**, **Apps** and **Touch Bar**, replace the old tabs and the action bar. Key combinations are recorded by pressing them, apps and icons are picked from a list, and commands are typed as a command line instead of JSON.

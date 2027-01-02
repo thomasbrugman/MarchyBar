@@ -37,3 +37,14 @@ jobs:
       - run: python tests/qml/clipboard.py
         env:
           QT_QPA_PLATFORM: offscreen
+  package:
+    # The system package has to come out byte for byte as bin/install.sh expects.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/build-system-package.sh package
+      - run: python3 tests/install_test.py
